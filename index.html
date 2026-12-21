@@ -137,13 +137,14 @@
   #spot-modal .foot .hint { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
   #spot-modal .foot button.primary { margin-top: 10px; }
 
+  #invite-banner { background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  #invite-banner p { margin: 0 0 10px; font-size: 14px; }
+  #invite-banner button { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
   #sync { max-width: 760px; margin: -4px auto 8px; padding: 0 16px; font-size: 12px; color: var(--muted); }
   #gate { position: fixed; inset: 0; z-index: 4000; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 20px; overflow: auto; }
-  #gate form { width: min(100%, 380px); text-align: center; }
+  #gate .box { width: min(100%, 380px); text-align: center; }
   #gate img { width: min(100%, 300px); height: auto; }
   #gate p { color: var(--muted); margin: 6px 0 16px; }
-  #gate input { margin-bottom: 10px; text-align: center; }
-  #gate-err { color: var(--danger); min-height: 22px; margin-top: 10px; font-size: 14px; }
   #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--accent);
     color: var(--accent-ink); padding: 10px 18px; border-radius: 999px; font-weight: 700; opacity: 0;
     transition: opacity .2s; pointer-events: none; z-index: 3000; }
@@ -160,6 +161,10 @@
 <main>
   <!-- HOME -->
   <section id="view-home">
+    <div id="invite-banner" class="hidden">
+      <p><b>The log is set up and private.</b> Send the invite link to everyone who hunts with you. Only people who open that link can get in.</p>
+      <button type="button" class="invite-btn">Send invite link</button>
+    </div>
     <div class="hero">
       <div class="logo"><img src="logo.webp" alt="Baited Waters Co." width="1536" height="1024"></div>
       <div class="body">
@@ -235,6 +240,10 @@
     <div id="s-species"></div>
     <h2>By location</h2>
     <div id="s-locations"></div>
+    <h2>Sharing</h2>
+    <label for="my-name">Your name (shown on hunts you log from this phone)</label>
+    <input id="my-name" maxlength="40" placeholder="Optional">
+    <div class="data-actions" style="margin-top:10px"><button type="button" class="invite-btn">Send invite link</button></div>
     <h2>Data</h2>
     <div class="data-actions">
       <button type="button" id="export-json">Export backup</button>
@@ -268,17 +277,13 @@
     <button class="primary" type="button" id="spot-save" disabled>Save spot</button>
   </div>
 </div>
-<!-- CREW GATE -->
+<!-- LOCK SCREEN: shown when this device has not opened the invite link -->
 <div id="gate" class="hidden">
-  <form id="gate-form" autocomplete="off">
+  <div class="box">
     <img src="logo.webp" alt="Baited Waters Co." width="1536" height="1024">
-    <h2 id="gate-title">Crew only</h2>
-    <p id="gate-text">Enter your name and the crew code to get in.</p>
-    <input id="gate-name" placeholder="Your name" maxlength="40" required>
-    <input id="gate-code" placeholder="Crew code" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-    <button class="primary" type="submit" id="gate-go" style="margin-top:6px">Join</button>
-    <div id="gate-err"></div>
-  </form>
+    <h2>Private hunt log</h2>
+    <p id="gate-text">Open the invite link you were sent to get in.</p>
+  </div>
 </div>
 <div id="lightbox" class="hidden"><img alt="Hunt photo"></div>
 <div id="toast"></div>
@@ -370,7 +375,7 @@ async function sync() {
   syncing = true; setSync('Syncing…');
   try {
     const { data: ok, error: e0 } = await sb.rpc('is_member'); if (e0) throw e0;
-    if (!ok) { state.member = null; save(); setSync(''); showGate(); return; }
+    if (!ok) { state.member = null; save(); setSync(''); syncing = false; return state.key ? join(state.key) : lock(); }
     for (const id of [...state.pending.photoUp]) {
       const blob = await getLocalPhoto(id);
       if (blob) { const { error } = await sb.storage.from('photos').upload(id + '.jpg', blob, { contentType: 'image/jpeg', upsert: true }); if (error) throw error; }
@@ -390,7 +395,7 @@ async function sync() {
     if (sp.error) throw sp.error; if (hu.error) throw hu.error;
     state.spots = sp.data.map(rowSpot); state.hunts = hu.data.map(rowHunt); state.synced = true;
     applyPending(); save(); renderAll();
-    setSync(`Synced · signed in as ${state.member}`);
+    setSync(state.name ? `Synced · ${state.name}` : 'Synced');
   } catch (e) {
     const n = pendingCount();
     setSync(n ? `Offline. ${n} change${n === 1 ? '' : 's'} waiting to sync.` : 'Offline. Showing the last synced log.');
@@ -402,37 +407,52 @@ async function sync() {
 window.addEventListener('online', sync);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 
-// ---------- crew gate ----------
-async function showGate() {
-  $('gate').classList.remove('hidden');
-  if (!sb) { $('gate-err').textContent = 'You need an internet connection to join.'; return; }
-  const { data } = await sb.rpc('crew_exists').then(r => r, () => ({}));
-  const first = data === false;
-  $('gate-title').textContent = first ? 'Start the crew' : 'Crew only';
-  $('gate-text').textContent = first ? 'You are first in. Pick a crew code (6 or more characters) and share it only with the crew.'
-    : 'Enter your name and the crew code to get in.';
-  $('gate-go').textContent = first ? 'Create crew' : 'Join';
-}
-$('gate-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (!sb) return;
-  const name = $('gate-name').value.trim(), code = $('gate-code').value;
-  $('gate-go').disabled = true; $('gate-err').textContent = '';
+// ---------- invite link ----------
+// Access is one long random key carried in the invite link (…/#k=KEY). The first device ever to open
+// the app creates the key; after that only devices that have opened the link can read or write.
+const PUBLIC_URL = 'https://cam572.github.io/hunt-log/';
+function lock(msg) { if (msg) $('gate-text').textContent = msg; $('gate').classList.remove('hidden'); }
+function newKey() { return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, '-').replace(/\//g, '_'); }
+async function join(key, creating) {
   try {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { const { error } = await sb.auth.signInAnonymously(); if (error) throw error; }
-    const { data: ok, error } = await sb.rpc('join_crew', { code, member_name: name }); if (error) throw error;
-    if (!ok) { $('gate-err').textContent = 'Wrong crew code.'; return; }
-    state.member = name;
-    if (!state.synced) {   // first join on this device: send up anything logged before the shared log existed
+    const { data: ok, error } = await sb.rpc('join_crew', { code: key, member_name: 'device' }); if (error) throw error;
+    if (!ok) return lock('That invite link is not valid. Ask for a new one.');
+    state.member = 'device'; state.key = key;
+    if (creating) state.showInvite = true;
+    if (!state.synced) {   // send up anything logged on this device before the shared log existed
       state.spots.forEach(s => markSpot(s));
-      state.hunts.forEach(h => { h.by ||= name; markHunt(h); state.pending.photoUp.push(...(h.photos || [])); });
+      state.hunts.forEach(h => { markHunt(h); state.pending.photoUp.push(...(h.photos || [])); });
     }
-    $('gate-code').value = ''; $('gate').classList.add('hidden');
-    commit();
-  } catch (err) { $('gate-err').textContent = err.message || 'Could not join. Try again.'; }
-  finally { $('gate-go').disabled = false; }
+    $('gate').classList.add('hidden'); renderInvite(); commit();
+  } catch (err) { lock('Could not connect. Check your signal and open the invite link again.'); }
+}
+async function boot() {
+  const m = location.hash.match(/k=([\w-]{16,})/);
+  if (m) history.replaceState(null, '', location.pathname);   // keep the key out of the address bar
+  if (state.member) return sync();
+  if (!sb) return lock('You need an internet connection the first time you open the log.');
+  if (m) return join(m[1]);
+  const { data } = await sb.rpc('crew_exists').then(r => r, () => ({}));
+  if (data === false) return join(newKey(), true);
+  lock(data === true ? null : 'Could not connect. Check your signal and try again.');
+}
+function renderInvite() {
+  $('invite-banner').classList.toggle('hidden', !state.showInvite);
+  $('my-name').value = state.name || '';
+}
+document.addEventListener('click', async e => {
+  if (!e.target.closest('.invite-btn')) return;
+  if (!state.key) return toast('Open the invite link on this device first');
+  const url = PUBLIC_URL + '#k=' + state.key;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Baited Waters Co. Hunt Log', url });
+    else { await navigator.clipboard.writeText(url); toast('Invite link copied'); }
+  } catch (err) { if (err.name === 'AbortError') return; prompt('Copy the invite link:', url); }
+  if (state.showInvite) { state.showInvite = false; save(); renderInvite(); }
 });
+$('my-name').addEventListener('change', e => { state.name = e.target.value.trim(); save(); sync(); });
 
 // ---------- maps ----------
 const hasMap = !!window.L;
@@ -691,7 +711,7 @@ $('hunt-form').addEventListener('submit', async e => {
     species: { ...draft },
     notes: $('f-notes').value.trim(),
     photos: draftPhotos.map(p => p.id),
-    by: old ? old.by : state.member || undefined,
+    by: old ? old.by : state.name || undefined,
   };
   try {
     await Promise.all(draftPhotos.filter(p => p.blob).map(p => putPhoto(p.id, p.blob)));
@@ -834,7 +854,7 @@ $('import-file').addEventListener('change', async e => {
 });
 
 initMap(); renderAll();
-if (state.member) sync(); else showGate();
+renderInvite(); boot();
 </script>
 </body>
 </html>
