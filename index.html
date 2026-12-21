@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --bg: #0c0c0c; --panel: #171717; --panel2: #232323; --line: #343434;
@@ -136,6 +137,13 @@
   #spot-modal .foot .hint { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
   #spot-modal .foot button.primary { margin-top: 10px; }
 
+  #sync { max-width: 760px; margin: -4px auto 8px; padding: 0 16px; font-size: 12px; color: var(--muted); }
+  #gate { position: fixed; inset: 0; z-index: 4000; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 20px; overflow: auto; }
+  #gate form { width: min(100%, 380px); text-align: center; }
+  #gate img { width: min(100%, 300px); height: auto; }
+  #gate p { color: var(--muted); margin: 6px 0 16px; }
+  #gate input { margin-bottom: 10px; text-align: center; }
+  #gate-err { color: var(--danger); min-height: 22px; margin-top: 10px; font-size: 14px; }
   #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--accent);
     color: var(--accent-ink); padding: 10px 18px; border-radius: 999px; font-weight: 700; opacity: 0;
     transition: opacity .2s; pointer-events: none; z-index: 3000; }
@@ -147,6 +155,7 @@
   <h1>Baited Waters Co. <span>Hunt Log</span></h1>
   <select id="season" class="season" aria-label="Season"></select>
 </header>
+<div id="sync"></div>
 
 <main>
   <!-- HOME -->
@@ -259,6 +268,18 @@
     <button class="primary" type="button" id="spot-save" disabled>Save spot</button>
   </div>
 </div>
+<!-- CREW GATE -->
+<div id="gate" class="hidden">
+  <form id="gate-form" autocomplete="off">
+    <img src="logo.webp" alt="Baited Waters Co." width="1536" height="1024">
+    <h2 id="gate-title">Crew only</h2>
+    <p id="gate-text">Enter your name and the crew code to get in.</p>
+    <input id="gate-name" placeholder="Your name" maxlength="40" required>
+    <input id="gate-code" placeholder="Crew code" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    <button class="primary" type="submit" id="gate-go" style="margin-top:6px">Join</button>
+    <div id="gate-err"></div>
+  </form>
+</div>
 <div id="lightbox" class="hidden"><img alt="Hunt photo"></div>
 <div id="toast"></div>
 
@@ -274,11 +295,14 @@ let draft = {};        // species -> count for the form
 let editingId = null;
 
 function load() {
+  // pending = changes not yet confirmed by the shared database; member = this device's crew name.
+  const blank = { hunts: [], extraSpecies: [], spots: [], member: null, synced: false,
+    pending: { hunts: {}, spots: {}, photoUp: [], photoDel: [] } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.hunts)) return { hunts: s.hunts, extraSpecies: s.extraSpecies || [], spots: s.spots || [] };
+    if (s && Array.isArray(s.hunts)) return { ...blank, ...s, pending: { ...blank.pending, ...s.pending } };
   } catch (e) {}
-  return { hunts: [], extraSpecies: [], spots: [] };
+  return blank;
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
 
@@ -304,6 +328,111 @@ function visibleHunts() {
   const list = v === 'all' ? state.hunts : state.hunts.filter(h => seasonOf(h.date) === Number(v));
   return [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 }
+
+// ---------- shared database ----------
+// The publishable key is safe in the browser: row level security only lets crew members in.
+const SB_URL = 'https://rwftbhwxngwjfrffgokq.supabase.co';
+const SB_KEY = 'sb_publishable_GPSyM364BPr9i6kiMgHfUw_XBpyFtHq';
+const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+
+const stamp = () => new Date().toISOString();
+const huntRow = (h, deleted) => ({ id: h.id, date: h.date, spot_id: h.spotId || null, location: h.location || '',
+  hunters: h.hunters || null, species: h.species || {}, notes: h.notes || '', photos: h.photos || [],
+  logged_by: h.by || null, deleted: !!deleted, updated_at: stamp() });
+const rowHunt = r => ({ id: r.id, date: r.date, spotId: r.spot_id || undefined, location: r.location, hunters: r.hunters,
+  species: r.species || {}, notes: r.notes || '', photos: r.photos || [], by: r.logged_by || undefined });
+const spotRow = (s, deleted) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, deleted: !!deleted, updated_at: stamp() });
+const rowSpot = r => ({ id: r.id, name: r.name, lat: r.lat, lng: r.lng });
+
+// Every local change is queued in state.pending first, so it survives being offline in the blind.
+function markHunt(h, deleted) { state.pending.hunts[h.id] = huntRow(h, deleted); }
+function markSpot(s, deleted) { state.pending.spots[s.id] = spotRow(s, deleted); }
+function commit() { save(); sync(); }
+function applyPending() {
+  for (const r of Object.values(state.pending.spots)) { state.spots = state.spots.filter(x => x.id !== r.id); if (!r.deleted) state.spots.push(rowSpot(r)); }
+  for (const r of Object.values(state.pending.hunts)) { state.hunts = state.hunts.filter(x => x.id !== r.id); if (!r.deleted) state.hunts.push(rowHunt(r)); }
+}
+function pendingCount() {
+  const p = state.pending;
+  return Object.keys(p.hunts).length + Object.keys(p.spots).length + p.photoUp.length + p.photoDel.length;
+}
+function setSync(msg) { $('sync').textContent = msg; }
+async function pushTable(table, bag) {
+  const rows = Object.values(bag); if (!rows.length) return;
+  const { error } = await sb.from(table).upsert(rows); if (error) throw error;
+  rows.forEach(r => { if (bag[r.id] === r) delete bag[r.id]; }); save();
+}
+let syncing = false, syncAgain = false;
+async function sync() {
+  if (!state.member) return;
+  if (!sb) return setSync('Offline. Changes stay on this device until you reconnect.');
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; setSync('Syncing…');
+  try {
+    const { data: ok, error: e0 } = await sb.rpc('is_member'); if (e0) throw e0;
+    if (!ok) { state.member = null; save(); setSync(''); showGate(); return; }
+    for (const id of [...state.pending.photoUp]) {
+      const blob = await getLocalPhoto(id);
+      if (blob) { const { error } = await sb.storage.from('photos').upload(id + '.jpg', blob, { contentType: 'image/jpeg', upsert: true }); if (error) throw error; }
+      state.pending.photoUp = state.pending.photoUp.filter(x => x !== id); save();
+    }
+    await pushTable('spots', state.pending.spots);
+    await pushTable('hunts', state.pending.hunts);
+    if (state.pending.photoDel.length) {
+      const ids = [...state.pending.photoDel];
+      const { error } = await sb.storage.from('photos').remove(ids.map(i => i + '.jpg')); if (error) throw error;
+      state.pending.photoDel = state.pending.photoDel.filter(x => !ids.includes(x)); save();
+    }
+    const [sp, hu] = await Promise.all([
+      sb.from('spots').select('*').eq('deleted', false),
+      sb.from('hunts').select('*').eq('deleted', false),
+    ]);
+    if (sp.error) throw sp.error; if (hu.error) throw hu.error;
+    state.spots = sp.data.map(rowSpot); state.hunts = hu.data.map(rowHunt); state.synced = true;
+    applyPending(); save(); renderAll();
+    setSync(`Synced · signed in as ${state.member}`);
+  } catch (e) {
+    const n = pendingCount();
+    setSync(n ? `Offline. ${n} change${n === 1 ? '' : 's'} waiting to sync.` : 'Offline. Showing the last synced log.');
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; sync(); }
+  }
+}
+window.addEventListener('online', sync);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+
+// ---------- crew gate ----------
+async function showGate() {
+  $('gate').classList.remove('hidden');
+  if (!sb) { $('gate-err').textContent = 'You need an internet connection to join.'; return; }
+  const { data } = await sb.rpc('crew_exists').then(r => r, () => ({}));
+  const first = data === false;
+  $('gate-title').textContent = first ? 'Start the crew' : 'Crew only';
+  $('gate-text').textContent = first ? 'You are first in. Pick a crew code (6 or more characters) and share it only with the crew.'
+    : 'Enter your name and the crew code to get in.';
+  $('gate-go').textContent = first ? 'Create crew' : 'Join';
+}
+$('gate-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!sb) return;
+  const name = $('gate-name').value.trim(), code = $('gate-code').value;
+  $('gate-go').disabled = true; $('gate-err').textContent = '';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { const { error } = await sb.auth.signInAnonymously(); if (error) throw error; }
+    const { data: ok, error } = await sb.rpc('join_crew', { code, member_name: name }); if (error) throw error;
+    if (!ok) { $('gate-err').textContent = 'Wrong crew code.'; return; }
+    state.member = name;
+    if (!state.synced) {   // first join on this device: send up anything logged before the shared log existed
+      state.spots.forEach(s => markSpot(s));
+      state.hunts.forEach(h => { h.by ||= name; markHunt(h); state.pending.photoUp.push(...(h.photos || [])); });
+    }
+    $('gate-code').value = ''; $('gate').classList.add('hidden');
+    commit();
+  } catch (err) { $('gate-err').textContent = err.message || 'Could not join. Try again.'; }
+  finally { $('gate-go').disabled = false; }
+});
 
 // ---------- maps ----------
 const hasMap = !!window.L;
@@ -350,9 +479,9 @@ $('map').addEventListener('click', e => {
     const s = state.spots.find(x => x.id === b.dataset.delspot);
     const n = state.hunts.filter(h => h.spotId === s.id).length;
     if (!confirm(`Delete the pin for ${s.name}?` + (n ? ` Its ${n} hunt${n === 1 ? '' : 's'} will stay in the log.` : ''))) return;
-    state.spots = state.spots.filter(x => x.id !== s.id);
-    state.hunts.forEach(h => { if (h.spotId === s.id) delete h.spotId; });
-    save(); renderAll();
+    state.spots = state.spots.filter(x => x.id !== s.id); markSpot(s, true);
+    state.hunts.forEach(h => { if (h.spotId === s.id) { delete h.spotId; markHunt(h); } });
+    commit(); renderAll();
   }
 });
 
@@ -397,9 +526,9 @@ $('spot-save').addEventListener('click', () => {
   let spot = spotEditing;
   if (spot) {
     Object.assign(spot, { name, lat, lng });
-    state.hunts.forEach(h => { if (h.spotId === spot.id) h.location = name; });
+    state.hunts.forEach(h => { if (h.spotId === spot.id) { h.location = name; markHunt(h); } });
   } else { spot = { id: uid(), name, lat, lng }; state.spots.push(spot); }
-  save(); $('spot-modal').classList.add('hidden'); renderAll(); toast('Spot saved');
+  markSpot(spot); commit(); $('spot-modal').classList.add('hidden'); renderAll(); toast('Spot saved');
   if (spotDone) spotDone(spot);
   else if (map) { map.invalidateSize(); map.setView([spot.lat, spot.lng], Math.max(map.getZoom(), 9)); }
 });
@@ -440,7 +569,16 @@ async function photoTx(mode, fn) {
   });
 }
 const putPhoto = (id, blob) => photoTx('readwrite', s => s.put(blob, id));
-const getPhoto = id => photoTx('readonly', s => s.get(id));
+const getLocalPhoto = id => photoTx('readonly', s => s.get(id));
+// Photos added on another phone are fetched from the shared storage once, then kept on this device.
+async function getPhoto(id) {
+  let blob = await getLocalPhoto(id);
+  if (!blob && sb && state.member) {
+    const { data } = await sb.storage.from('photos').download(id + '.jpg').then(r => r, () => ({}));
+    if (data) { blob = data; putPhoto(id, blob).catch(() => {}); }
+  }
+  return blob;
+}
 function delPhoto(id) {
   if (photoUrls[id]) { URL.revokeObjectURL(photoUrls[id]); delete photoUrls[id]; }
   return photoTx('readwrite', s => s.delete(id));
@@ -553,14 +691,17 @@ $('hunt-form').addEventListener('submit', async e => {
     species: { ...draft },
     notes: $('f-notes').value.trim(),
     photos: draftPhotos.map(p => p.id),
+    by: old ? old.by : state.member || undefined,
   };
   try {
     await Promise.all(draftPhotos.filter(p => p.blob).map(p => putPhoto(p.id, p.blob)));
     await Promise.all(draftRemoved.map(delPhoto));
   } catch (err) { alert('Could not save the photos. This device may be out of storage.'); return; }
+  state.pending.photoUp.push(...draftPhotos.filter(p => p.blob).map(p => p.id));
+  state.pending.photoDel.push(...draftRemoved);
   if (editingId) state.hunts = state.hunts.map(h => h.id === editingId ? hunt : h);
   else state.hunts.push(hunt);
-  save();
+  markHunt(hunt); commit();
   toast(editingId ? 'Hunt updated' : 'Hunt saved');
   const wasEdit = editingId; editingId = null;
   renderAll(); show(wasEdit ? 'hunts' : 'home');
@@ -579,8 +720,8 @@ function editHunt(id) {
 function deleteHunt(id) {
   const h = state.hunts.find(x => x.id === id);
   if (!h || !confirm(`Delete the ${fmtDate(h.date)} hunt at ${h.location}?`)) return;
-  (h.photos || []).forEach(delPhoto);
-  state.hunts = state.hunts.filter(x => x.id !== id); save(); renderAll(); toast('Hunt deleted');
+  (h.photos || []).forEach(delPhoto); state.pending.photoDel.push(...(h.photos || []));
+  state.hunts = state.hunts.filter(x => x.id !== id); markHunt(h, true); commit(); renderAll(); toast('Hunt deleted');
 }
 
 // ---------- lists & stats ----------
@@ -595,7 +736,7 @@ function huntCard(h, actions) {
     .map(([s, n]) => `<span class="chip">${n} ${esc(s)}</span>`).join('');
   return `<div class="card">
     <div class="top"><div><div class="loc">${esc(h.location)}</div>
-      <div class="meta">${fmtDate(h.date)}${h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}</div></div>
+      <div class="meta">${fmtDate(h.date)}${h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
       <div class="count">${sum(h.species)} 🦆</div></div>
     ${chips ? `<div class="chips">${chips}</div>` : ''}
     ${(h.photos || []).length ? `<div class="photos">${h.photos.map(id => `<img data-photo="${id}" alt="Hunt photo">`).join('')}</div>` : ''}
@@ -660,7 +801,7 @@ const toDataUrl = blob => new Promise(r => { const f = new FileReader(); f.onloa
 $('export-json').addEventListener('click', async () => {
   const photos = {};
   for (const h of state.hunts) for (const id of h.photos || []) { const b = await getPhoto(id); if (b) photos[id] = await toDataUrl(b); }
-  download(`hunt-log-${today()}.json`, JSON.stringify({ ...state, photos }), 'application/json');
+  download(`hunt-log-${today()}.json`, JSON.stringify({ hunts: state.hunts, spots: state.spots, extraSpecies: state.extraSpecies, photos }), 'application/json');
 });
 $('export-csv').addEventListener('click', () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -680,19 +821,20 @@ $('import-file').addEventListener('change', async e => {
     if (!Array.isArray(data.hunts)) throw new Error();
     const ids = new Set(state.hunts.map(h => h.id));
     const fresh = data.hunts.filter(h => h && h.id && h.date && h.location && h.species && !ids.has(h.id));
-    state.hunts.push(...fresh);
+    state.hunts.push(...fresh); fresh.forEach(h => markHunt(h));
     for (const h of fresh) for (const id of h.photos || []) {
       const d = data.photos && data.photos[id];
-      if (typeof d === 'string' && d.startsWith('data:image/')) await putPhoto(id, await (await fetch(d)).blob());
+      if (typeof d === 'string' && d.startsWith('data:image/')) { await putPhoto(id, await (await fetch(d)).blob()); state.pending.photoUp.push(id); }
     }
     const spotIds = new Set(state.spots.map(s => s.id));
-    (data.spots || []).forEach(s => { if (s && s.id && s.name && !spotIds.has(s.id)) state.spots.push(s); });
+    (data.spots || []).forEach(s => { if (s && s.id && s.name && !spotIds.has(s.id)) { state.spots.push(s); markSpot(s); } });
     (data.extraSpecies || []).forEach(s => { if (!state.extraSpecies.includes(s)) state.extraSpecies.push(s); });
-    save(); renderAll(); toast(`Imported ${fresh.length} hunt${fresh.length === 1 ? '' : 's'}`);
+    commit(); renderAll(); toast(`Imported ${fresh.length} hunt${fresh.length === 1 ? '' : 's'}`);
   } catch (err) { alert('That file is not a Hunt Log backup.'); }
 });
 
 initMap(); renderAll();
+if (state.member) sync(); else showGate();
 </script>
 </body>
 </html>
