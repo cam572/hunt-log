@@ -98,3 +98,6 @@ drop policy if exists "members update photos" on storage.objects;
 create policy "members update photos" on storage.objects for update to authenticated using (bucket_id = 'photos' and public.is_member());
 drop policy if exists "members delete photos" on storage.objects;
 create policy "members delete photos" on storage.objects for delete to authenticated using (bucket_id = 'photos' and public.is_member());
+
+-- Live updates: let open phones hear about changes.
+alter publication supabase_realtime add table public.hunts, public.spots;

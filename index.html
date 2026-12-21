@@ -399,8 +399,12 @@ async function sync() {
       sb.from('hunts').select('*').eq('deleted', false),
     ]);
     if (sp.error) throw sp.error; if (hu.error) throw hu.error;
+    const before = JSON.stringify([state.spots, state.hunts]);
     state.spots = sp.data.map(rowSpot); state.hunts = hu.data.map(rowHunt); state.synced = true;
-    applyPending(); save(); renderAll();
+    applyPending(); save();
+    // Only redraw when something actually changed, so open map popups and lists aren't reset for nothing.
+    if (JSON.stringify([state.spots, state.hunts]) !== before) renderAll();
+    startLive();
     setSync(state.name ? `Synced · ${state.name}` : 'Synced');
   } catch (e) {
     const n = pendingCount();
@@ -410,6 +414,18 @@ async function sync() {
     if (syncAgain) { syncAgain = false; sync(); }
   }
 }
+// Live updates: the database tells every open phone when a hunt or spot changes, and we re-sync.
+// A slow timer backs it up in case the live connection drops.
+let live = null, liveTimer;
+function liveSync() { clearTimeout(liveTimer); liveTimer = setTimeout(sync, 400); }
+function startLive() {
+  if (live || !sb) return;
+  live = sb.channel('hunt-log')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'hunts' }, liveSync)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'spots' }, liveSync)
+    .subscribe();
+}
+setInterval(() => { if (!document.hidden) sync(); }, 60000);
 window.addEventListener('online', sync);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 
