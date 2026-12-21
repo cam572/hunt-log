@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0d">
+<title>Baited Waters Co. Hunt Log</title>
+<link rel="icon" href="logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #0c0c0c; --panel: #171717; --panel2: #232323; --line: #343434;
+    --text: #f4f1ea; --muted: #9c978d; --accent: #f47a1f; --accent-ink: #0c0c0c;
+    --danger: #e2553d; --bar: #f47a1f; --head: "Oswald", "Arial Narrow", Impact, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 18px 16px 10px; max-width: 760px; margin: 0 auto; display: flex;
+    align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font: 700 22px/1 var(--head); margin: 0; letter-spacing: 1.5px; text-transform: uppercase; }
+  h1 span { color: var(--accent); }
+  h2 { font: 500 15px/1.2 var(--head); text-transform: uppercase; letter-spacing: 1.6px; color: var(--accent); margin: 26px 0 10px; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 16px 110px; }
+  select, input, textarea, button { font: inherit; color: inherit; }
+  input, textarea, select { width: 100%; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 11px 12px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 5px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--panel2);
+    border-radius: 10px; padding: 10px 14px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font: 700 18px/1 var(--head); letter-spacing: 1.5px; text-transform: uppercase; width: 100%; padding: 16px; margin-top: 18px; }
+  button.ghost { background: transparent; }
+  button.danger { color: var(--danger); }
+  .season { width: auto; padding: 7px 10px; font-size: 14px; }
+
+  /* home */
+  .hero { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .hero .logo { background: radial-gradient(ellipse at 50% 55%, #6b6459 0%, #3a3631 45%, #171717 78%); padding: 18px 16px 10px; text-align: center; border-bottom: 4px solid var(--accent); }
+  .hero .logo img { width: min(100%, 360px); height: auto; display: block; margin: 0 auto; }
+  .hero .body { padding: 18px 20px 20px; }
+  .hero .big { display: flex; justify-content: space-around; text-align: center; }
+  .hero .v { font: 700 44px/1 var(--head); color: var(--accent); font-variant-numeric: tabular-nums; }
+  .hero .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-top: 4px; }
+  .hero button.primary { font-size: 22px; padding: 19px; border-radius: 14px; margin-top: 20px;
+    box-shadow: 0 6px 22px rgba(244,122,31,.35); }
+  .maphead { display: flex; justify-content: space-between; align-items: center; }
+  .maphead button { padding: 6px 12px; font-size: 13px; margin-top: 14px; }
+  #map { height: 460px; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; background: var(--panel); }
+  .maphint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .pin { width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: var(--accent); border: 2px solid #0c0c0c; box-shadow: 0 3px 8px rgba(0,0,0,.6);
+    display: flex; align-items: center; justify-content: center; }
+  .pin span { transform: rotate(45deg); color: #0c0c0c; font-weight: 800; font-size: 13px; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--text); }
+  .leaflet-popup-content { margin: 12px 14px; font: inherit; }
+  .leaflet-control-layers label { color: #222; margin: 0; font-size: 13px; }
+  .leaflet-control-layers input { width: auto; }
+  .pop b { font-size: 16px; }
+  .pop .meta { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
+  .pop .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pop button { padding: 6px 10px; font-size: 13px; }
+  .pop button.go { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); border-top: 1px solid var(--line);
+    display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 900; }
+  nav button { flex: 1; max-width: 240px; border: 0; border-radius: 0; background: transparent; padding: 14px 6px;
+    color: var(--muted); font-weight: 600; border-top: 3px solid transparent; }
+  nav button.active { color: var(--accent); border-top-color: var(--accent); }
+
+  /* form */
+  .formhead { display: flex; align-items: center; gap: 10px; }
+  .formhead button { padding: 6px 12px; font-size: 13px; }
+  .spotrow { display: flex; gap: 8px; }
+  .spotrow button { white-space: nowrap; }
+  .species { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; }
+  .species.has { border-color: var(--accent); }
+  .stepper { display: flex; align-items: center; gap: 4px; }
+  .stepper button { width: 40px; height: 40px; padding: 0; font-size: 20px; line-height: 1; }
+  .stepper .n { width: 34px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .addsp { display: flex; gap: 8px; margin-top: 8px; }
+  .addsp button { white-space: nowrap; }
+  .total { text-align: right; color: var(--muted); margin-top: 8px; }
+  .total b { color: var(--text); font-size: 18px; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .card .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .card .loc { font-weight: 700; font-size: 17px; }
+  .card .meta { color: var(--muted); font-size: 13px; }
+  .card .count { font: 700 24px/1 var(--head); color: var(--accent); white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { background: var(--panel2); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+  .card .notes { margin-top: 8px; font-size: 14px; color: var(--muted); white-space: pre-wrap; }
+  .card .actions { display: flex; gap: 8px; margin-top: 12px; }
+  .card .actions button { padding: 6px 12px; font-size: 13px; }
+
+  .photos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+  .photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; cursor: zoom-in; background: var(--panel2); display: block; }
+  .ph { position: relative; }
+  .ph button { position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; padding: 0; border-radius: 50%;
+    background: #000; border-color: var(--accent); line-height: 1; }
+  .photobar { display: flex; align-items: center; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+  #lightbox { position: fixed; inset: 0; z-index: 2500; background: rgba(0,0,0,.94); display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
+  #lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .tile .v { font: 700 30px/1.1 var(--head); color: var(--accent); font-variant-numeric: tabular-nums; }
+  .tile .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 40px; gap: 10px; align-items: center; margin-bottom: 7px; font-size: 14px; }
+  .bar-row .track { background: var(--panel); border-radius: 6px; height: 16px; overflow: hidden; }
+  .bar-row .fill { display: block; background: var(--bar); height: 100%; border-radius: 6px; }
+  .bar-row .num { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .empty { color: var(--muted); text-align: center; padding: 30px 10px; }
+  .data-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .hidden { display: none !important; }
+
+  /* spot picker */
+  #spot-modal { position: fixed; inset: 0; z-index: 2000; background: var(--bg); display: flex; flex-direction: column; }
+  #spot-modal .bar { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  #spot-modal .bar .line { display: flex; gap: 8px; align-items: center; }
+  #spot-modal .title { font-weight: 800; font-size: 18px; flex: 1; }
+  #spot-map { flex: 1; min-height: 200px; }
+  #spot-results { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow: auto; }
+  #spot-results button { text-align: left; font-size: 13px; padding: 7px 10px; }
+  #spot-modal .foot { padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  #spot-modal .foot .hint { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  #spot-modal .foot button.primary { margin-top: 10px; }
+
+  #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--accent);
+    color: var(--accent-ink); padding: 10px 18px; border-radius: 999px; font-weight: 700; opacity: 0;
+    transition: opacity .2s; pointer-events: none; z-index: 3000; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Baited Waters Co. <span>Hunt Log</span></h1>
+  <select id="season" class="season" aria-label="Season"></select>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section id="view-home">
+    <div class="hero">
+      <div class="logo"><img src="logo.webp" alt="Baited Waters Co." width="1536" height="1024"></div>
+      <div class="body">
+      <div class="big">
+        <div><div class="v" id="h-birds">0</div><div class="k">Birds this season</div></div>
+        <div><div class="v" id="h-hunts">0</div><div class="k">Hunts</div></div>
+        <div><div class="v" id="h-spots">0</div><div class="k">Spots</div></div>
+      </div>
+      <button class="primary" type="button" id="log-btn">＋ Log our hunt</button>
+      </div>
+    </div>
+
+    <div class="maphead"><h2>Where we hunt</h2><button type="button" id="add-spot-btn">＋ Add a spot</button></div>
+    <div id="map"></div>
+    <div class="maphint" id="map-hint"></div>
+
+    <h2>Latest hunts</h2>
+    <div id="recent-list"></div>
+  </section>
+
+  <!-- LOG -->
+  <section id="view-log" class="hidden">
+    <div class="formhead"><button type="button" id="back-btn">← Back</button><h2 id="form-title" style="margin:0">Log a hunt</h2></div>
+    <form id="hunt-form" autocomplete="off">
+      <div class="row">
+        <div><label for="f-date">Date</label><input id="f-date" type="date" required></div>
+        <div><label for="f-hunters">Hunters</label><input id="f-hunters" type="number" min="1" inputmode="numeric" placeholder="# of guns"></div>
+      </div>
+      <label for="f-spot">Where</label>
+      <div class="spotrow">
+        <select id="f-spot" required></select>
+        <button type="button" id="new-spot-btn">＋ New spot</button>
+      </div>
+
+      <h2>Birds</h2>
+      <div id="species-list"></div>
+      <div class="addsp">
+        <input id="new-species" placeholder="Add another species">
+        <button type="button" id="add-species">Add</button>
+      </div>
+      <div class="total">Total: <b id="f-total">0</b></div>
+
+      <h2>Photos</h2>
+      <div id="f-photos" class="photos"></div>
+      <div class="photobar">
+        <button type="button" id="add-photo">＋ Add photos</button>
+        <span id="photo-count">0 of 5</span>
+        <input type="file" id="photo-file" accept="image/*" multiple class="hidden">
+      </div>
+
+      <label for="f-notes">Notes</label>
+      <textarea id="f-notes" rows="3" placeholder="Weather, wind, water, who was there…"></textarea>
+
+      <button class="primary" type="submit" id="save-btn">Save hunt</button>
+    </form>
+  </section>
+
+  <!-- HUNTS -->
+  <section id="view-hunts" class="hidden">
+    <h2>Hunts</h2>
+    <div id="hunt-list"></div>
+  </section>
+
+  <!-- STATS -->
+  <section id="view-stats" class="hidden">
+    <h2>Season totals</h2>
+    <div class="tiles">
+      <div class="tile"><div class="v" id="s-hunts">0</div><div class="k">Hunts</div></div>
+      <div class="tile"><div class="v" id="s-birds">0</div><div class="k">Birds</div></div>
+      <div class="tile"><div class="v" id="s-avg">0</div><div class="k">Per hunt</div></div>
+    </div>
+    <h2>By species</h2>
+    <div id="s-species"></div>
+    <h2>By location</h2>
+    <div id="s-locations"></div>
+    <h2>Data</h2>
+    <div class="data-actions">
+      <button type="button" id="export-json">Export backup</button>
+      <button type="button" id="export-csv">Export CSV</button>
+      <button type="button" id="import-btn">Import backup</button>
+      <input type="file" id="import-file" accept="application/json,.json" class="hidden">
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-view="home" class="active">Home</button>
+  <button data-view="hunts">Hunts</button>
+  <button data-view="stats">Stats</button>
+</nav>
+
+<!-- SPOT PICKER -->
+<div id="spot-modal" class="hidden">
+  <div class="bar">
+    <div class="line"><div class="title" id="spot-title">New spot</div><button type="button" id="spot-cancel">Cancel</button></div>
+    <div class="line">
+      <input id="spot-search" placeholder="Search a lake or town, e.g. Lake Fork" enterkeyhint="search">
+      <button type="button" id="spot-search-btn">Search</button>
+    </div>
+    <div id="spot-results"></div>
+  </div>
+  <div id="spot-map"></div>
+  <div class="foot">
+    <div class="hint" id="spot-hint">Zoom in and tap the exact spot to drop the pin. Drag it to fine-tune.</div>
+    <input id="spot-name" placeholder="Name this spot, e.g. Our pond" maxlength="60">
+    <button class="primary" type="button" id="spot-save" disabled>Save spot</button>
+  </div>
+</div>
+<div id="lightbox" class="hidden"><img alt="Hunt photo"></div>
+<div id="toast"></div>
+
+<script>
+const KEY = 'huntlog.v1';
+const TEXAS = [[25.8, -106.7], [36.6, -93.5]];
+const DEFAULT_SPECIES = ['Mallard','Gadwall','Green-winged Teal','Blue-winged Teal','Wood Duck','Pintail',
+  'Wigeon','Shoveler','Mottled Duck','Ring-necked Duck','Scaup','Redhead','Canvasback',
+  'Specklebelly','Snow Goose','Canada Goose'];
+
+let state = load();
+let draft = {};        // species -> count for the form
+let editingId = null;
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.hunts)) return { hunts: s.hunts, extraSpecies: s.extraSpecies || [], spots: s.spots || [] };
+  } catch (e) {}
+  return { hunts: [], extraSpecies: [], spots: [] };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+// A season runs July through June, e.g. Nov 2026 and Jan 2027 are both "2026–27".
+function seasonOf(date) { const [y, m] = date.split('-').map(Number); return m >= 7 ? y : y - 1; }
+const seasonLabel = y => `${y}–${String((y + 1) % 100).padStart(2, '0')}`;
+function fmtDate(d) { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1600); }
+
+function allSpecies() {
+  const set = new Set([...DEFAULT_SPECIES, ...state.extraSpecies]);
+  state.hunts.forEach(h => Object.keys(h.species).forEach(s => set.add(s)));
+  Object.keys(draft).forEach(s => set.add(s));
+  return [...set];
+}
+function visibleHunts() {
+  const v = $('season').value;
+  const list = v === 'all' ? state.hunts : state.hunts.filter(h => seasonOf(h.date) === Number(v));
+  return [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+}
+
+// ---------- maps ----------
+const hasMap = !!window.L;
+function baseLayers() {
+  const sat = L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, attribution: 'Imagery © Esri' }),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19 }),
+  ]);
+  const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+  return { Satellite: sat, Map: street };
+}
+const pinIcon = n => L.divIcon({ className: '', html: `<div class="pin"><span>${n}</span></div>`, iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32] });
+
+let map, pinLayer;
+function initMap() {
+  if (!hasMap) { $('map').innerHTML = '<div class="empty">The map needs an internet connection.</div>'; return; }
+  const layers = baseLayers();
+  map = L.map('map', { layers: [layers.Satellite], zoomSnap: 0.25 }).fitBounds(TEXAS);
+  L.control.layers(layers, null, { collapsed: false }).addTo(map);
+  pinLayer = L.layerGroup().addTo(map);
+}
+function renderPins() {
+  $('map-hint').textContent = state.spots.length ? 'Tap a pin to see that spot or log a hunt there.' : 'No spots yet. Tap “Add a spot” to pin your lake or pond.';
+  if (!map) return;
+  pinLayer.clearLayers();
+  const hunts = visibleHunts();
+  state.spots.forEach(s => {
+    const here = hunts.filter(h => h.spotId === s.id);
+    const birds = here.reduce((a, h) => a + sum(h.species), 0);
+    L.marker([s.lat, s.lng], { icon: pinIcon(birds) }).addTo(pinLayer).bindPopup(
+      `<div class="pop"><b>${esc(s.name)}</b>
+        <div class="meta">${here.length} hunt${here.length === 1 ? '' : 's'} · ${birds} bird${birds === 1 ? '' : 's'}</div>
+        <div class="btns"><button class="go" data-log="${s.id}">Log hunt here</button>
+        <button data-editspot="${s.id}">Edit</button><button class="danger" data-delspot="${s.id}">Delete</button></div></div>`);
+  });
+}
+$('map').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.log) { map.closePopup(); openForm(b.dataset.log); }
+  if (b.dataset.editspot) { map.closePopup(); openSpotPicker(state.spots.find(s => s.id === b.dataset.editspot)); }
+  if (b.dataset.delspot) {
+    const s = state.spots.find(x => x.id === b.dataset.delspot);
+    const n = state.hunts.filter(h => h.spotId === s.id).length;
+    if (!confirm(`Delete the pin for ${s.name}?` + (n ? ` Its ${n} hunt${n === 1 ? '' : 's'} will stay in the log.` : ''))) return;
+    state.spots = state.spots.filter(x => x.id !== s.id);
+    state.hunts.forEach(h => { if (h.spotId === s.id) delete h.spotId; });
+    save(); renderAll();
+  }
+});
+
+// ---------- spot picker ----------
+let spotMap, spotMarker, spotEditing = null, spotDone = null;
+function openSpotPicker(spot, done) {
+  if (!hasMap) { alert('The map needs an internet connection.'); return; }
+  spotEditing = spot || null; spotDone = done || null;
+  $('spot-title').textContent = spot ? 'Edit spot' : 'New spot';
+  $('spot-name').value = spot ? spot.name : '';
+  $('spot-search').value = ''; $('spot-results').innerHTML = '';
+  $('spot-modal').classList.remove('hidden');
+  if (!spotMap) {
+    const layers = baseLayers();
+    spotMap = L.map('spot-map', { layers: [layers.Satellite] });
+    L.control.layers(layers, null, { collapsed: false }).addTo(spotMap);
+    spotMap.on('click', e => setSpotMarker(e.latlng));
+  }
+  if (spotMarker) { spotMarker.remove(); spotMarker = null; }
+  setTimeout(() => {
+    spotMap.invalidateSize();
+    const last = state.spots[state.spots.length - 1];
+    if (spot) { spotMap.setView([spot.lat, spot.lng], 15); setSpotMarker(L.latLng(spot.lat, spot.lng)); }
+    else if (last) spotMap.setView([last.lat, last.lng], 10);
+    else spotMap.fitBounds(TEXAS);
+    checkSpot();
+  }, 50);
+}
+function setSpotMarker(latlng) {
+  if (spotMarker) spotMarker.setLatLng(latlng);
+  else spotMarker = L.marker(latlng, { icon: pinIcon('🦆'), draggable: true }).addTo(spotMap);
+  checkSpot();
+}
+function checkSpot() {
+  $('spot-save').disabled = !(spotMarker && $('spot-name').value.trim());
+  $('spot-hint').textContent = spotMarker ? 'Pin dropped. Drag it to fine-tune, then name it.' : 'Zoom in and tap the exact spot to drop the pin.';
+}
+$('spot-name').addEventListener('input', checkSpot);
+$('spot-cancel').addEventListener('click', () => $('spot-modal').classList.add('hidden'));
+$('spot-save').addEventListener('click', () => {
+  const { lat, lng } = spotMarker.getLatLng(), name = $('spot-name').value.trim();
+  let spot = spotEditing;
+  if (spot) {
+    Object.assign(spot, { name, lat, lng });
+    state.hunts.forEach(h => { if (h.spotId === spot.id) h.location = name; });
+  } else { spot = { id: uid(), name, lat, lng }; state.spots.push(spot); }
+  save(); $('spot-modal').classList.add('hidden'); renderAll(); toast('Spot saved');
+  if (spotDone) spotDone(spot);
+  else if (map) { map.invalidateSize(); map.setView([spot.lat, spot.lng], Math.max(map.getZoom(), 9)); }
+});
+async function searchPlace() {
+  const q = $('spot-search').value.trim(); if (!q) return;
+  const box = $('spot-results'); box.innerHTML = '<div class="maphint">Searching…</div>';
+  try {
+    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=us&bounded=1&viewbox=-106.7,36.6,-93.5,25.8&q=' + encodeURIComponent(q);
+    const res = await (await fetch(url)).json();
+    box.innerHTML = res.length ? res.map(r => `<button type="button" data-lat="${r.lat}" data-lon="${r.lon}">${esc(r.display_name)}</button>`).join('')
+      : '<div class="maphint">Nothing found in Texas. Try a nearby town, then zoom in by hand.</div>';
+  } catch (e) { box.innerHTML = '<div class="maphint">Search is unavailable. Zoom in by hand instead.</div>'; }
+}
+$('spot-search-btn').addEventListener('click', searchPlace);
+$('spot-search').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchPlace(); } });
+$('spot-results').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  spotMap.setView([Number(b.dataset.lat), Number(b.dataset.lon)], 14);
+  $('spot-results').innerHTML = '';
+});
+
+// ---------- photos ----------
+// Photos live in the browser's IndexedDB (too big for localStorage); hunts keep just their ids.
+const MAX_PHOTOS = 5;
+let draftPhotos = [];    // [{ id, blob? }]  blob is set only for photos not saved yet
+let draftRemoved = [];   // ids to delete when the hunt is saved
+const photoUrls = {};
+const idb = new Promise((res, rej) => {
+  const r = indexedDB.open('huntlog', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('photos');
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+async function photoTx(mode, fn) {
+  const db = await idb;
+  return new Promise((res, rej) => {
+    const t = db.transaction('photos', mode), rq = fn(t.objectStore('photos'));
+    t.oncomplete = () => res(rq.result); t.onerror = t.onabort = () => rej(t.error);
+  });
+}
+const putPhoto = (id, blob) => photoTx('readwrite', s => s.put(blob, id));
+const getPhoto = id => photoTx('readonly', s => s.get(id));
+function delPhoto(id) {
+  if (photoUrls[id]) { URL.revokeObjectURL(photoUrls[id]); delete photoUrls[id]; }
+  return photoTx('readwrite', s => s.delete(id));
+}
+async function photoUrl(id) {
+  if (!photoUrls[id]) { const b = await getPhoto(id); if (b) photoUrls[id] = URL.createObjectURL(b); }
+  return photoUrls[id];
+}
+function hydratePhotos(root) {
+  root.querySelectorAll('img[data-photo]').forEach(async img => { const u = await photoUrl(img.dataset.photo); if (u) img.src = u; });
+}
+// Shrink to 1600px on the long side so five photos a hunt doesn't fill the phone.
+async function shrink(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+}
+async function addPhotos(files) {
+  const room = MAX_PHOTOS - draftPhotos.length, list = [...files];
+  if (list.length > room) toast(`Only ${MAX_PHOTOS} photos per hunt`);
+  for (const f of list.slice(0, room)) {
+    try {
+      const blob = await shrink(f), id = uid();
+      photoUrls[id] = URL.createObjectURL(blob);
+      draftPhotos.push({ id, blob });
+    } catch (e) { alert(`Couldn't read ${f.name || 'that photo'}.`); }
+  }
+  renderDraftPhotos();
+}
+function renderDraftPhotos() {
+  $('f-photos').innerHTML = draftPhotos.map(p =>
+    `<div class="ph"><img data-photo="${p.id}" alt="Hunt photo"><button type="button" data-rm="${p.id}" aria-label="Remove photo">×</button></div>`).join('');
+  hydratePhotos($('f-photos'));
+  $('photo-count').textContent = `${draftPhotos.length} of ${MAX_PHOTOS}`;
+  $('add-photo').disabled = draftPhotos.length >= MAX_PHOTOS;
+}
+$('add-photo').addEventListener('click', () => $('photo-file').click());
+$('photo-file').addEventListener('change', e => { addPhotos(e.target.files); e.target.value = ''; });
+$('f-photos').addEventListener('click', e => {
+  const b = e.target.closest('button[data-rm]'); if (!b) return;
+  const p = draftPhotos.find(x => x.id === b.dataset.rm);
+  if (!p.blob) draftRemoved.push(p.id);
+  draftPhotos = draftPhotos.filter(x => x !== p); renderDraftPhotos();
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('#lightbox')) return $('lightbox').classList.add('hidden');
+  const img = e.target.closest('img[data-photo]');
+  if (img && img.src) { $('lightbox').firstElementChild.src = img.src; $('lightbox').classList.remove('hidden'); }
+});
+
+// ---------- form ----------
+function renderSpotSelect(selected) {
+  const keep = selected ?? $('f-spot').value;
+  $('f-spot').innerHTML = '<option value="">Pick a spot…</option>' +
+    [...state.spots].sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('f-spot').value = state.spots.some(s => s.id === keep) ? keep : '';
+}
+function renderSpecies() {
+  $('species-list').innerHTML = allSpecies().map(s => {
+    const n = draft[s] || 0;
+    return `<div class="species ${n ? 'has' : ''}"><span>${esc(s)}</span>
+      <span class="stepper">
+        <button type="button" data-sp="${esc(s)}" data-d="-1" aria-label="Remove one ${esc(s)}">−</button>
+        <span class="n">${n}</span>
+        <button type="button" data-sp="${esc(s)}" data-d="1" aria-label="Add one ${esc(s)}">+</button>
+      </span></div>`;
+  }).join('');
+  $('f-total').textContent = sum(draft);
+}
+$('species-list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sp]'); if (!b) return;
+  const s = b.dataset.sp, n = Math.max(0, (draft[s] || 0) + Number(b.dataset.d));
+  if (n) draft[s] = n; else delete draft[s];
+  renderSpecies();
+});
+function addSpecies() {
+  const name = $('new-species').value.trim(); if (!name) return;
+  const existing = allSpecies().find(s => s.toLowerCase() === name.toLowerCase());
+  if (!existing) { state.extraSpecies.push(name); save(); }
+  draft[existing || name] = (draft[existing || name] || 0) + 1;
+  $('new-species').value = '';
+  renderSpecies();
+}
+$('add-species').addEventListener('click', addSpecies);
+$('new-species').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSpecies(); } });
+$('new-spot-btn').addEventListener('click', () => openSpotPicker(null, spot => renderSpotSelect(spot.id)));
+
+function openForm(spotId) {
+  editingId = null; draft = {}; draftPhotos = []; draftRemoved = []; renderDraftPhotos();
+  $('hunt-form').reset(); $('f-date').value = today(); $('f-spot').required = true;
+  $('form-title').textContent = 'Log a hunt'; $('save-btn').textContent = 'Save hunt';
+  renderSpotSelect(spotId || (state.spots.length === 1 ? state.spots[0].id : ''));
+  renderSpecies(); show('log');
+}
+$('log-btn').addEventListener('click', () => openForm());
+$('back-btn').addEventListener('click', () => show(editingId ? 'hunts' : 'home'));
+
+$('hunt-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const spot = state.spots.find(s => s.id === $('f-spot').value);
+  const old = editingId && state.hunts.find(h => h.id === editingId);
+  const hunt = {
+    id: editingId || uid(),
+    date: $('f-date').value,
+    spotId: spot ? spot.id : undefined,
+    location: spot ? spot.name : (old ? old.location : ''),
+    hunters: Number($('f-hunters').value) || null,
+    species: { ...draft },
+    notes: $('f-notes').value.trim(),
+    photos: draftPhotos.map(p => p.id),
+  };
+  try {
+    await Promise.all(draftPhotos.filter(p => p.blob).map(p => putPhoto(p.id, p.blob)));
+    await Promise.all(draftRemoved.map(delPhoto));
+  } catch (err) { alert('Could not save the photos. This device may be out of storage.'); return; }
+  if (editingId) state.hunts = state.hunts.map(h => h.id === editingId ? hunt : h);
+  else state.hunts.push(hunt);
+  save();
+  toast(editingId ? 'Hunt updated' : 'Hunt saved');
+  const wasEdit = editingId; editingId = null;
+  renderAll(); show(wasEdit ? 'hunts' : 'home');
+});
+
+function editHunt(id) {
+  const h = state.hunts.find(x => x.id === id); if (!h) return;
+  editingId = id; draft = { ...h.species };
+  draftPhotos = (h.photos || []).map(id => ({ id })); draftRemoved = []; renderDraftPhotos();
+  $('f-date').value = h.date; renderSpotSelect(h.spotId || '');
+  $('f-spot').required = !!h.spotId || !h.location;
+  $('f-hunters').value = h.hunters || ''; $('f-notes').value = h.notes || '';
+  $('form-title').textContent = 'Edit hunt'; $('save-btn').textContent = 'Update hunt';
+  renderSpecies(); show('log');
+}
+function deleteHunt(id) {
+  const h = state.hunts.find(x => x.id === id);
+  if (!h || !confirm(`Delete the ${fmtDate(h.date)} hunt at ${h.location}?`)) return;
+  (h.photos || []).forEach(delPhoto);
+  state.hunts = state.hunts.filter(x => x.id !== id); save(); renderAll(); toast('Hunt deleted');
+}
+
+// ---------- lists & stats ----------
+function renderSeasons() {
+  const cur = $('season').value;
+  const years = [...new Set([seasonOf(today()), ...state.hunts.map(h => seasonOf(h.date))])].sort((a, b) => b - a);
+  $('season').innerHTML = years.map(y => `<option value="${y}">${seasonLabel(y)}</option>`).join('') + '<option value="all">All seasons</option>';
+  $('season').value = [...$('season').options].some(o => o.value === cur) ? cur : String(seasonOf(today()));
+}
+function huntCard(h, actions) {
+  const chips = Object.entries(h.species).sort((a, b) => b[1] - a[1])
+    .map(([s, n]) => `<span class="chip">${n} ${esc(s)}</span>`).join('');
+  return `<div class="card">
+    <div class="top"><div><div class="loc">${esc(h.location)}</div>
+      <div class="meta">${fmtDate(h.date)}${h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}</div></div>
+      <div class="count">${sum(h.species)} 🦆</div></div>
+    ${chips ? `<div class="chips">${chips}</div>` : ''}
+    ${(h.photos || []).length ? `<div class="photos">${h.photos.map(id => `<img data-photo="${id}" alt="Hunt photo">`).join('')}</div>` : ''}
+    ${h.notes ? `<div class="notes">${esc(h.notes)}</div>` : ''}
+    ${actions ? `<div class="actions"><button data-edit="${h.id}">Edit</button><button class="danger" data-del="${h.id}">Delete</button></div>` : ''}
+  </div>`;
+}
+function renderHunts() {
+  const list = visibleHunts();
+  $('hunt-list').innerHTML = list.length ? list.map(h => huntCard(h, true)).join('') : '<div class="empty">No hunts logged for this season yet.</div>';
+  $('recent-list').innerHTML = list.length ? list.slice(0, 3).map(h => huntCard(h, false)).join('') : '<div class="empty">No hunts logged for this season yet.</div>';
+  hydratePhotos($('hunt-list')); hydratePhotos($('recent-list'));
+}
+$('hunt-list').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.edit) editHunt(b.dataset.edit);
+  if (b.dataset.del) deleteHunt(b.dataset.del);
+});
+function renderStats() {
+  const list = visibleHunts();
+  const birds = list.reduce((a, h) => a + sum(h.species), 0);
+  $('s-hunts').textContent = $('h-hunts').textContent = list.length;
+  $('s-birds').textContent = $('h-birds').textContent = birds;
+  $('h-spots').textContent = state.spots.length;
+  $('s-avg').textContent = list.length ? (birds / list.length).toFixed(1) : '0';
+
+  const bySp = {};
+  list.forEach(h => Object.entries(h.species).forEach(([s, n]) => bySp[s] = (bySp[s] || 0) + n));
+  const sp = Object.entries(bySp).sort((a, b) => b[1] - a[1]);
+  const max = sp.length ? sp[0][1] : 1;
+  $('s-species').innerHTML = sp.length ? sp.map(([s, n]) =>
+    `<div class="bar-row"><span>${esc(s)}</span><span class="track"><span class="fill" style="width:${(n / max * 100).toFixed(1)}%"></span></span><span class="num">${n}</span></div>`
+  ).join('') : '<div class="empty">Nothing yet.</div>';
+
+  const byLoc = {};
+  list.forEach(h => { const l = byLoc[h.location] ||= { hunts: 0, birds: 0 }; l.hunts++; l.birds += sum(h.species); });
+  const locs = Object.entries(byLoc).sort((a, b) => b[1].birds - a[1].birds);
+  $('s-locations').innerHTML = locs.length ? `<table><tr><th>Location</th><th>Hunts</th><th>Birds</th><th>Avg</th></tr>` +
+    locs.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${v.hunts}</td><td>${v.birds}</td><td>${(v.birds / v.hunts).toFixed(1)}</td></tr>`).join('') + '</table>'
+    : '<div class="empty">Nothing yet.</div>';
+}
+function renderAll() { renderSeasons(); renderHunts(); renderStats(); renderPins(); renderSpotSelect(); }
+$('season').addEventListener('change', () => { renderHunts(); renderStats(); renderPins(); });
+
+// ---------- nav ----------
+function show(view) {
+  ['home', 'log', 'hunts', 'stats'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === (view === 'log' ? 'home' : view)));
+  window.scrollTo(0, 0);
+  if (view === 'home' && map) setTimeout(() => map.invalidateSize(), 0);
+}
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { editingId = null; show(b.dataset.view); } });
+$('add-spot-btn').addEventListener('click', () => openSpotPicker());
+
+// ---------- import / export ----------
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const toDataUrl = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+$('export-json').addEventListener('click', async () => {
+  const photos = {};
+  for (const h of state.hunts) for (const id of h.photos || []) { const b = await getPhoto(id); if (b) photos[id] = await toDataUrl(b); }
+  download(`hunt-log-${today()}.json`, JSON.stringify({ ...state, photos }), 'application/json');
+});
+$('export-csv').addEventListener('click', () => {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [['Date', 'Location', 'Latitude', 'Longitude', 'Hunters', 'Species', 'Count', 'Notes']];
+  [...state.hunts].sort((a, b) => a.date.localeCompare(b.date)).forEach(h => {
+    const sp = state.spots.find(s => s.id === h.spotId) || {};
+    const e = Object.entries(h.species);
+    (e.length ? e : [['', 0]]).forEach(([s, n]) => rows.push([h.date, h.location, sp.lat ?? '', sp.lng ?? '', h.hunters ?? '', s, n, h.notes]));
+  });
+  download(`hunt-log-${today()}.csv`, rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
+});
+$('import-btn').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.hunts)) throw new Error();
+    const ids = new Set(state.hunts.map(h => h.id));
+    const fresh = data.hunts.filter(h => h && h.id && h.date && h.location && h.species && !ids.has(h.id));
+    state.hunts.push(...fresh);
+    for (const h of fresh) for (const id of h.photos || []) {
+      const d = data.photos && data.photos[id];
+      if (typeof d === 'string' && d.startsWith('data:image/')) await putPhoto(id, await (await fetch(d)).blob());
+    }
+    const spotIds = new Set(state.spots.map(s => s.id));
+    (data.spots || []).forEach(s => { if (s && s.id && s.name && !spotIds.has(s.id)) state.spots.push(s); });
+    (data.extraSpecies || []).forEach(s => { if (!state.extraSpecies.includes(s)) state.extraSpecies.push(s); });
+    save(); renderAll(); toast(`Imported ${fresh.length} hunt${fresh.length === 1 ? '' : 's'}`);
+  } catch (err) { alert('That file is not a Hunt Log backup.'); }
+});
+
+initMap(); renderAll();
+</script>
+</body>
+</html>
