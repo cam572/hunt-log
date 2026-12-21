@@ -115,6 +115,17 @@
   .photobar { display: flex; align-items: center; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 13px; }
   #lightbox { position: fixed; inset: 0; z-index: 2500; background: rgba(0,0,0,.94); display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
   #lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .card[data-hunt] { cursor: pointer; }
+  .card .more { color: var(--accent); font-size: 13px; margin-top: 10px; font-weight: 600; }
+  #detail-map { height: 300px; border-radius: 14px; border: 1px solid var(--line); overflow: hidden; background: var(--panel); }
+  .d-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 14px; }
+  .d-head .loc { font: 700 28px/1.1 var(--head); text-transform: uppercase; letter-spacing: .8px; }
+  .d-head .count { font: 700 40px/1 var(--head); color: var(--accent); white-space: nowrap; }
+  .d-meta { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .d-notes { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; white-space: pre-wrap; }
+  .d-photos { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 0; }
+  .d-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .d-actions a { color: var(--text); text-decoration: none; border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; padding: 10px 14px; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
   .tile .v { font: 700 30px/1.1 var(--head); color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -232,6 +243,21 @@
   <section id="view-hunts" class="hidden">
     <h2>Hunts</h2>
     <div id="hunt-list"></div>
+  </section>
+
+  <!-- HUNT DETAIL -->
+  <section id="view-detail" class="hidden">
+    <div class="formhead"><button type="button" id="detail-back">← Back</button></div>
+    <div id="detail-body"></div>
+    <h2>Location</h2>
+    <div id="detail-map"></div>
+    <div class="d-actions" id="detail-loc-actions"></div>
+    <h2>Photos</h2>
+    <div id="detail-photos"></div>
+    <div class="d-actions" style="margin-top:24px">
+      <button type="button" id="detail-edit">Edit hunt</button>
+      <button type="button" class="danger" id="detail-del">Delete hunt</button>
+    </div>
   </section>
 
   <!-- STATS -->
@@ -778,13 +804,14 @@ function renderSeasons() {
 function huntCard(h, actions) {
   const chips = Object.entries(h.species).sort((a, b) => b[1] - a[1])
     .map(([s, n]) => `<span class="chip">${n} ${esc(s)}</span>`).join('');
-  return `<div class="card">
+  return `<div class="card" data-hunt="${h.id}">
     <div class="top"><div><div class="loc">${esc(h.location)}</div>
       <div class="meta">${fmtDate(h.date)}${h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
       <div class="count">${sum(h.species)} 🦆</div></div>
     ${chips ? `<div class="chips">${chips}</div>` : ''}
     ${(h.photos || []).length ? `<div class="photos">${h.photos.map(id => `<img data-photo="${id}" alt="Hunt photo">`).join('')}</div>` : ''}
-    ${h.notes ? `<div class="notes">${esc(h.notes)}</div>` : ''}
+    ${h.notes ? `<div class="notes">${esc(h.notes.length > 120 ? h.notes.slice(0, 120) + '…' : h.notes)}</div>` : ''}
+    <div class="more">View hunt ›</div>
     ${actions ? `<div class="actions"><button data-edit="${h.id}">Edit</button><button class="danger" data-del="${h.id}">Delete</button></div>` : ''}
   </div>`;
 }
@@ -794,11 +821,52 @@ function renderHunts() {
   $('recent-list').innerHTML = list.length ? list.slice(0, 3).map(h => huntCard(h, false)).join('') : '<div class="empty">No hunts logged for this season yet.</div>';
   hydratePhotos($('hunt-list')); hydratePhotos($('recent-list'));
 }
-$('hunt-list').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.edit) editHunt(b.dataset.edit);
-  if (b.dataset.del) deleteHunt(b.dataset.del);
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b && b.dataset.edit) return editHunt(b.dataset.edit);
+  if (b && b.dataset.del) return deleteHunt(b.dataset.del);
+  const card = e.target.closest('.card[data-hunt]');
+  if (card && !b && !e.target.closest('img')) openHunt(card.dataset.hunt, card.closest('#recent-list') ? 'home' : 'hunts');
 });
+
+// ---------- hunt detail ----------
+let detailId = null, detailFrom = 'hunts', detailMap, detailPin;
+function openHunt(id, from) { detailId = id; detailFrom = from || 'hunts'; show('detail'); renderDetail(); }
+function renderDetail() {
+  const h = state.hunts.find(x => x.id === detailId);
+  if (!h) { detailId = null; if (!$('view-detail').classList.contains('hidden')) show('hunts'); return; }
+  const spot = state.spots.find(s => s.id === h.spotId);
+  const sp = Object.entries(h.species).sort((a, b) => b[1] - a[1]), max = sp.length ? sp[0][1] : 1;
+  $('detail-body').innerHTML = `
+    <div class="d-head"><div><div class="loc">${esc(h.location || 'Unknown spot')}</div>
+      <div class="d-meta">${fmtDate(h.date)}${h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
+      <div class="count">${sum(h.species)} 🦆</div></div>
+    <h2>Birds</h2>
+    ${sp.length ? sp.map(([s, n]) => `<div class="bar-row"><span>${esc(s)}</span><span class="track"><span class="fill" style="width:${(n / max * 100).toFixed(1)}%"></span></span><span class="num">${n}</span></div>`).join('') : '<div class="d-meta">No birds logged.</div>'}
+    <h2>Notes</h2>
+    ${h.notes ? `<div class="d-notes">${esc(h.notes)}</div>` : '<div class="d-meta">No notes for this hunt.</div>'}`;
+  $('detail-photos').innerHTML = (h.photos || []).length
+    ? `<div class="photos d-photos">${h.photos.map(id => `<img data-photo="${id}" alt="Hunt photo">`).join('')}</div>`
+    : '<div class="d-meta">No photos for this hunt.</div>';
+  hydratePhotos($('detail-photos'));
+  $('detail-map').classList.toggle('hidden', !spot || !hasMap);
+  $('detail-loc-actions').innerHTML = spot
+    ? `<a href="https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}" target="_blank" rel="noopener">Open in Maps</a>`
+    : '<div class="d-meta">This hunt has no pin on the map.</div>';
+  if (spot && hasMap) {
+    if (!detailMap) {
+      const layers = baseLayers();
+      detailMap = L.map('detail-map', { layers: [layers.Satellite] });
+      L.control.layers(layers, null, { collapsed: false }).addTo(detailMap);
+    }
+    if (detailPin) detailPin.remove();
+    detailPin = L.marker([spot.lat, spot.lng], { icon: pinIcon(sum(h.species)) }).addTo(detailMap).bindTooltip(spot.name);
+    setTimeout(() => { detailMap.invalidateSize(); detailMap.setView([spot.lat, spot.lng], 15); }, 50);
+  }
+}
+$('detail-back').addEventListener('click', () => { const to = detailFrom; detailId = null; show(to); });
+$('detail-edit').addEventListener('click', () => editHunt(detailId));
+$('detail-del').addEventListener('click', () => { deleteHunt(detailId); if (!state.hunts.some(h => h.id === detailId)) { detailId = null; show('hunts'); } });
 function renderStats() {
   const list = visibleHunts();
   const birds = list.reduce((a, h) => a + sum(h.species), 0);
@@ -822,13 +890,13 @@ function renderStats() {
     locs.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${v.hunts}</td><td>${v.birds}</td><td>${(v.birds / v.hunts).toFixed(1)}</td></tr>`).join('') + '</table>'
     : '<div class="empty">Nothing yet.</div>';
 }
-function renderAll() { renderSeasons(); renderHunts(); renderStats(); renderPins(); renderSpotSelect(); }
+function renderAll() { renderSeasons(); renderHunts(); renderStats(); renderPins(); renderSpotSelect(); if (detailId && !$('view-detail').classList.contains('hidden')) renderDetail(); }
 $('season').addEventListener('change', () => { renderHunts(); renderStats(); renderPins(); });
 
 // ---------- nav ----------
 function show(view) {
-  ['home', 'log', 'hunts', 'stats'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === (view === 'log' ? 'home' : view)));
+  ['home', 'log', 'hunts', 'stats', 'detail'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === (view === 'log' ? 'home' : view === 'detail' ? detailFrom : view)));
   window.scrollTo(0, 0);
   if (view === 'home' && map) setTimeout(() => map.invalidateSize(), 0);
 }
