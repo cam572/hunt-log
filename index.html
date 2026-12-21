@@ -421,7 +421,7 @@ function lock(msg) { if (msg) $('gate-text').textContent = msg; $('gate').classL
 function newKey() { return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, '-').replace(/\//g, '_'); }
 // Keep the key in the address so "Add to Home Screen" saves a link that still works: on iPhone a
 // home screen app has its own storage, so it has to be able to let itself in again.
-function keepLink() { if (state.key) history.replaceState(null, '', location.pathname + '#k=' + state.key); }
+function keepLink() { if (state.key) history.replaceState(null, '', location.pathname + '?k=' + state.key); }
 async function join(key, creating) {
   try {
     const { data: { session } } = await sb.auth.getSession();
@@ -438,7 +438,7 @@ async function join(key, creating) {
   } catch (err) { lock('Could not connect. Check your signal and open the invite link again.'); }
 }
 async function boot() {
-  const m = location.hash.match(/k=([\w-]{16,})/);
+  const m = (location.search + location.hash).match(/[?&#]k=([\w-]{16,})/);   // older invite links used #k=
   if (state.member) { keepLink(); return sync(); }
   if (!sb) return lock('You need an internet connection the first time you open the log.');
   if (m) return join(m[1]);
@@ -453,7 +453,7 @@ function renderInvite() {
 document.addEventListener('click', async e => {
   if (!e.target.closest('.invite-btn')) return;
   if (!state.key) return toast('Open the invite link on this device first');
-  const url = PUBLIC_URL + '#k=' + state.key;
+  const url = PUBLIC_URL + '?k=' + state.key;
   try {
     if (navigator.share) await navigator.share({ title: 'Baited Waters Co. Hunt Log', url });
     else { await navigator.clipboard.writeText(url); toast('Invite link copied'); }
