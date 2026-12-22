@@ -26,9 +26,9 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  header { padding: 18px 16px 10px; max-width: 760px; margin: 0 auto; display: flex;
-    align-items: center; justify-content: space-between; gap: 12px; }
-  h1 { font: 700 22px/1 var(--head); margin: 0; letter-spacing: 1.5px; text-transform: uppercase; }
+  header { padding: 18px 16px 10px; max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap;
+    align-items: center; justify-content: space-between; gap: 8px 12px; }
+  h1 { font: 700 20px/1 var(--head); margin: 0; letter-spacing: 1.2px; text-transform: uppercase; white-space: nowrap; }
   h1 span { color: var(--accent); }
   h2 { font: 500 15px/1.2 var(--head); text-transform: uppercase; letter-spacing: 1.6px; color: var(--accent); margin: 26px 0 10px; }
   main { max-width: 760px; margin: 0 auto; padding: 0 16px 110px; }
@@ -166,18 +166,34 @@
     color: var(--accent-ink); padding: 10px 18px; border-radius: 999px; font-weight: 700; opacity: 0;
     transition: opacity .2s; pointer-events: none; z-index: 3000; }
   #toast.show { opacity: 1; }
+  /* season bar, shooter chips, crew chips */
+  .seasonbar { display: flex; align-items: center; gap: 4px; }
+  .seasonbar button { padding: 6px 11px; font-size: 16px; line-height: 1; }
+  .chiprow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .chiprow button { border-radius: 999px; padding: 8px 14px; font-size: 14px; }
+  .chiprow button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  .species .tot { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  nav button { font-size: 14px; }
 </style>
+<link rel="stylesheet" href="css/homemap.css">
+<link rel="stylesheet" href="css/leaderboard.css">
+<link rel="stylesheet" href="css/conditions.css">
+<link rel="stylesheet" href="css/trophies.css">
+<link rel="stylesheet" href="css/duckdex.css">
+<link rel="stylesheet" href="css/wrapped.css">
+<link rel="stylesheet" href="css/memories.css">
 </head>
 <body>
 <header>
   <h1>Baited Waters Co. <span>Hunt Log</span></h1>
-  <select id="season" class="season" aria-label="Season"></select>
+  <div class="seasonbar"><button type="button" id="season-prev" aria-label="Previous season">‹</button><select id="season" class="season" aria-label="Season"></select><button type="button" id="season-next" aria-label="Next season">›</button></div>
 </header>
 <div id="sync"></div>
 
 <main>
   <!-- HOME -->
   <section id="view-home">
+    <div id="home-top"></div>
     <div id="invite-banner" class="hidden">
       <p><b>The log is set up and private.</b> Send the invite link to everyone who hunts with you. Only people who open that link can get in.</p>
       <button type="button" class="invite-btn">Send invite link</button>
@@ -198,6 +214,7 @@
     <div id="map"></div>
     <div class="maphint" id="map-hint"></div>
 
+    <div id="home-extra"></div>
     <h2>Latest hunts</h2>
     <div id="recent-list"></div>
   </section>
@@ -208,8 +225,10 @@
     <form id="hunt-form" autocomplete="off">
       <div class="row">
         <div><label for="f-date">Date</label><input id="f-date" type="date" required></div>
-        <div><label for="f-hunters">Hunters</label><input id="f-hunters" type="number" min="1" inputmode="numeric" placeholder="# of guns"></div>
+        <div><label for="f-hunters">Total guns</label><input id="f-hunters" type="number" min="1" inputmode="numeric" placeholder="# of guns"></div>
       </div>
+      <label>Who went</label>
+      <div class="chiprow" id="f-crew"></div>
       <label for="f-spot">Where</label>
       <div class="spotrow">
         <select id="f-spot" required></select>
@@ -217,12 +236,15 @@
       </div>
 
       <h2>Birds</h2>
+      <label>Shot by (pick who, then add their birds)</label>
+      <div class="chiprow" id="f-shooter"></div>
       <div id="species-list"></div>
       <div class="addsp">
         <input id="new-species" placeholder="Add another species">
         <button type="button" id="add-species">Add</button>
       </div>
       <div class="total">Total: <b id="f-total">0</b></div>
+      <div id="form-extra"></div>
 
       <h2>Photos</h2>
       <div id="f-photos" class="photos"></div>
@@ -249,6 +271,7 @@
   <section id="view-detail" class="hidden">
     <div class="formhead"><button type="button" id="detail-back">← Back</button></div>
     <div id="detail-body"></div>
+    <div id="detail-extra"></div>
     <h2>Location</h2>
     <div id="detail-map"></div>
     <div class="d-actions" id="detail-loc-actions"></div>
@@ -259,6 +282,9 @@
       <button type="button" class="danger" id="detail-del">Delete hunt</button>
     </div>
   </section>
+
+  <!-- DUCKDEX -->
+  <section id="view-duckdex" class="hidden"><div id="duckdex-root"></div></section>
 
   <!-- STATS -->
   <section id="view-stats" class="hidden">
@@ -272,6 +298,7 @@
     <div id="s-species"></div>
     <h2>By location</h2>
     <div id="s-locations"></div>
+    <div id="stats-extra"></div>
     <h2>Sharing</h2>
     <label for="my-name">Your name (shown on hunts you log from this phone)</label>
     <input id="my-name" maxlength="40" placeholder="Optional">
@@ -289,6 +316,7 @@
 <nav>
   <button data-view="home" class="active">Home</button>
   <button data-view="hunts">Hunts</button>
+  <button data-view="duckdex">Duckdex</button>
   <button data-view="stats">Stats</button>
 </nav>
 
@@ -321,23 +349,72 @@
 <div id="toast"></div>
 
 <script>
-const KEY = 'huntlog.v1';
+/* =====================================================================================
+   CORE. Feature modules live in js/*.js (one IIFE each) and plug in through window.HL:
+     HL.on(event, fn)        events: render · view(name) · formOpen(hunt|null) · formCollect(hunt, old)
+                             · saved(hunt, {isNew, speciesBefore}) · detail(hunt) · photosAdded([{id, file, blob}])
+     HL.slot(parentId, id)   get-or-create a child <div id> inside one of the containers:
+                             home-top, home-extra, form-extra, detail-extra, stats-extra, duckdex-root
+     HL.shotsOf(h)           { shooter: { species: n } }  (old hunts count as Group)
+     HL.crewOf(h)            ['Cam', ...] who went
+     HL.meta(key) / HL.setMeta(key, value)   small crew-wide settings, synced to everyone
+     HL.touch(h)             save + sync a hunt after changing h.x (weather, photoTags, bands…)
+   Per-hunt extras live in h.x (shots, crew, bands, weather, photoTags, …). Top-level const/let
+   below (state, $, esc, sum, uid, seasonOf, visibleHunts, HUNTERS, …) are readable from modules.
+   ?demo=1 runs on local sample data and never touches the shared database: test there.
+   ===================================================================================== */
+const DEMO = /[?&]demo=1/.test(location.search);
+const HUNTERS = [
+  { name: 'Cam', home: 'Austin', lat: 30.2672, lng: -97.7431 },
+  { name: 'Jaren', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
+  { name: 'Tanner', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
+];
+const SHOOTERS = ['Group', ...HUNTERS.map(h => h.name)];
+const HL = window.HL = {
+  hooks: {},
+  on(ev, fn) { (this.hooks[ev] ||= []).push(fn); },
+  emit(ev, ...a) { (this.hooks[ev] || []).forEach(fn => { try { fn(...a); } catch (e) { console.error('HL ' + ev, e); } }); },
+  slot(parentId, id) {
+    let el = document.getElementById(id);
+    if (!el) { el = document.createElement('div'); el.id = id; document.getElementById(parentId).appendChild(el); }
+    return el;
+  },
+  shotsOf(h) {
+    const sh = h.x && h.x.shots, t = {};
+    if (sh) for (const o of Object.values(sh)) for (const [s, n] of Object.entries(o)) t[s] = (t[s] || 0) + n;
+    // An older copy of the app may have edited the totals without the split: trust the totals then.
+    const same = sh && Object.keys({ ...t, ...h.species }).every(s => (t[s] || 0) === (h.species[s] || 0));
+    return same ? sh : { Group: { ...h.species } };
+  },
+  crewOf(h) { return (h.x && h.x.crew) || []; },
+  meta(key) { return state.meta[key]; },
+  setMeta(key, value) {
+    state.meta[key] = value;
+    state.pending.hunts['meta:' + key] = sideRow('meta:' + key, '2000-01-01', value);
+    commit();
+  },
+  touch(h) { markHunt(h); commit(); },
+};
+const KEY = DEMO ? 'huntlog.demo' : 'huntlog.v1';
 const TEXAS = [[25.8, -106.7], [36.6, -93.5]];
 const DEFAULT_SPECIES = ['Mallard','Gadwall','Green-winged Teal','Blue-winged Teal','Wood Duck','Pintail',
   'Wigeon','Shoveler','Mottled Duck','Ring-necked Duck','Scaup','Redhead','Canvasback',
   'Specklebelly','Snow Goose','Canada Goose'];
 
 let state = load();
-let draft = {};        // species -> count for the form
+let draftShots = {};   // shooter -> { species -> count } for the form
+let shooter = 'Group'; // whose birds the steppers are adding to
+let draftCrew = [];    // who went
+const totals = () => { const t = {}; for (const o of Object.values(draftShots)) for (const [s, n] of Object.entries(o)) t[s] = (t[s] || 0) + n; return t; };
 let editingId = null;
 
 function load() {
   // pending = changes not yet confirmed by the shared database; member = this device's crew name.
-  const blank = { hunts: [], extraSpecies: [], spots: [], member: null, synced: false,
+  const blank = { hunts: [], extraSpecies: [], spots: [], meta: {}, member: null, synced: false,
     pending: { hunts: {}, spots: {}, photoUp: [], photoDel: [] } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.hunts)) return { ...blank, ...s, pending: { ...blank.pending, ...s.pending } };
+    if (s && Array.isArray(s.hunts)) { s.hunts.forEach(h => h.x ||= {}); return { ...blank, ...s, pending: { ...blank.pending, ...s.pending } }; }
   } catch (e) {}
   return blank;
 }
@@ -357,7 +434,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 function allSpecies() {
   const set = new Set([...DEFAULT_SPECIES, ...state.extraSpecies]);
   state.hunts.forEach(h => Object.keys(h.species).forEach(s => set.add(s)));
-  Object.keys(draft).forEach(s => set.add(s));
+  Object.keys(totals()).forEach(s => set.add(s));
   return [...set];
 }
 function visibleHunts() {
@@ -370,7 +447,7 @@ function visibleHunts() {
 // The publishable key is safe in the browser: row level security only lets crew members in.
 const SB_URL = 'https://rwftbhwxngwjfrffgokq.supabase.co';
 const SB_KEY = 'sb_publishable_GPSyM364BPr9i6kiMgHfUw_XBpyFtHq';
-const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+const sb = !DEMO && window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 
 const stamp = () => new Date().toISOString();
 const huntRow = (h, deleted) => ({ id: h.id, date: h.date, spot_id: h.spotId || null, location: h.location || '',
@@ -378,16 +455,33 @@ const huntRow = (h, deleted) => ({ id: h.id, date: h.date, spot_id: h.spotId || 
   logged_by: h.by || null, deleted: !!deleted, updated_at: stamp() });
 const rowHunt = r => ({ id: r.id, date: r.date, spotId: r.spot_id || undefined, location: r.location, hunters: r.hunters,
   species: r.species || {}, notes: r.notes || '', photos: r.photos || [], by: r.logged_by || undefined });
+// Extras ride in "side rows" of the hunts table: id 'x:<huntId>' for a hunt's extras and 'meta:<key>' for
+// crew-wide settings, payload in the species column, always flagged deleted so older copies of the app skip them.
+const sideRow = (id, date, payload) => ({ id, date, spot_id: null, location: '', hunters: null, species: payload || {},
+  notes: '', photos: [], logged_by: null, deleted: true, updated_at: stamp() });
 const spotRow = (s, deleted) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, deleted: !!deleted, updated_at: stamp() });
 const rowSpot = r => ({ id: r.id, name: r.name, lat: r.lat, lng: r.lng });
 
 // Every local change is queued in state.pending first, so it survives being offline in the blind.
-function markHunt(h, deleted) { state.pending.hunts[h.id] = huntRow(h, deleted); }
+function markHunt(h, deleted) {
+  state.pending.hunts[h.id] = huntRow(h, deleted);
+  state.pending.hunts['x:' + h.id] = sideRow('x:' + h.id, h.date, deleted ? {} : h.x || {});
+}
+// Rebuild hunts (with their extras) and crew settings from database rows, with unsent local changes on top.
+function ingest(rows) {
+  const byId = new Map(rows.map(r => [r.id, r]));
+  for (const r of Object.values(state.pending.hunts)) byId.set(r.id, r);
+  const hunts = [], meta = {};
+  for (const r of byId.values()) {
+    if (r.id.startsWith('meta:')) meta[r.id.slice(5)] = r.species;
+    else if (!r.id.startsWith('x:') && !r.deleted) { const h = rowHunt(r), x = byId.get('x:' + r.id); h.x = (x && x.species) || {}; hunts.push(h); }
+  }
+  state.hunts = hunts; state.meta = meta;
+}
 function markSpot(s, deleted) { state.pending.spots[s.id] = spotRow(s, deleted); }
 function commit() { save(); sync(); }
 function applyPending() {
   for (const r of Object.values(state.pending.spots)) { state.spots = state.spots.filter(x => x.id !== r.id); if (!r.deleted) state.spots.push(rowSpot(r)); }
-  for (const r of Object.values(state.pending.hunts)) { state.hunts = state.hunts.filter(x => x.id !== r.id); if (!r.deleted) state.hunts.push(rowHunt(r)); }
 }
 function pendingCount() {
   const p = state.pending;
@@ -401,7 +495,7 @@ async function pushTable(table, bag) {
 }
 let syncing = false, syncAgain = false;
 async function sync() {
-  if (!state.member) return;
+  if (DEMO || !state.member) return;
   if (!sb) return setSync('Offline. Changes stay on this device until you reconnect.');
   if (syncing) { syncAgain = true; return; }
   syncing = true; setSync('Syncing…');
@@ -422,14 +516,14 @@ async function sync() {
     }
     const [sp, hu] = await Promise.all([
       sb.from('spots').select('*').eq('deleted', false),
-      sb.from('hunts').select('*').eq('deleted', false),
+      sb.from('hunts').select('*'),
     ]);
     if (sp.error) throw sp.error; if (hu.error) throw hu.error;
-    const before = JSON.stringify([state.spots, state.hunts]);
-    state.spots = sp.data.map(rowSpot); state.hunts = hu.data.map(rowHunt); state.synced = true;
+    const before = JSON.stringify([state.spots, state.hunts, state.meta]);
+    state.spots = sp.data.map(rowSpot); ingest(hu.data); state.synced = true;
     applyPending(); save();
     // Only redraw when something actually changed, so open map popups and lists aren't reset for nothing.
-    if (JSON.stringify([state.spots, state.hunts]) !== before) renderAll();
+    if (JSON.stringify([state.spots, state.hunts, state.meta]) !== before) renderAll();
     startLive();
     setSync(state.name ? `Synced · ${state.name}` : 'Synced');
   } catch (e) {
@@ -463,7 +557,7 @@ function lock(msg) { if (msg) $('gate-text').textContent = msg; $('gate').classL
 function newKey() { return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, '-').replace(/\//g, '_'); }
 // Keep the key in the address so "Add to Home Screen" saves a link that still works: on iPhone a
 // home screen app has its own storage, so it has to be able to let itself in again.
-function keepLink() { if (state.key) history.replaceState(null, '', location.pathname + '?k=' + state.key); }
+function keepLink() { if (state.key && !DEMO) history.replaceState(null, '', location.pathname + '?k=' + state.key); }
 async function join(key, creating) {
   try {
     const { data: { session } } = await sb.auth.getSession();
@@ -480,6 +574,11 @@ async function join(key, creating) {
   } catch (err) { lock('Could not connect. Check your signal and open the invite link again.'); }
 }
 async function boot() {
+  if (DEMO) {
+    state.member = 'demo';
+    if (!state.hunts.length && HL.seedDemo) { HL.seedDemo(); save(); }
+    setSync('Demo data. Nothing here touches the real log.'); return renderAll();
+  }
   const m = (location.search + location.hash).match(/[?&#]k=([\w-]{16,})/);   // older invite links used #k=
   if (state.member) { keepLink(); return sync(); }
   if (!sb) return lock('You need an internet connection the first time you open the log.');
@@ -518,46 +617,20 @@ function baseLayers() {
 }
 const pinIcon = n => L.divIcon({ className: '', html: `<div class="pin"><span>${n}</span></div>`, iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32] });
 
-let map, pinLayer;
-function initMap() {
-  if (!hasMap) { $('map').innerHTML = '<div class="empty">The map needs an internet connection.</div>'; return; }
-  const layers = baseLayers();
-  map = L.map('map', { layers: [layers.Satellite], zoomSnap: 0.25 }).fitBounds(TEXAS);
-  L.control.layers(layers, null, { collapsed: false }).addTo(map);
-  pinLayer = L.layerGroup().addTo(map);
+// The Home map lives in js/homemap.js (HL.homeMap = { init, render, resize, focusSpot }).
+function deleteSpot(id) {
+  const s = state.spots.find(x => x.id === id); if (!s) return false;
+  const n = state.hunts.filter(h => h.spotId === s.id).length;
+  if (!confirm(`Delete the pin for ${s.name}?` + (n ? ` Its ${n} hunt${n === 1 ? '' : 's'} will stay in the log.` : ''))) return false;
+  state.spots = state.spots.filter(x => x.id !== s.id); markSpot(s, true);
+  state.hunts.forEach(h => { if (h.spotId === s.id) { delete h.spotId; markHunt(h); } });
+  commit(); renderAll(); return true;
 }
-function renderPins() {
-  $('map-hint').textContent = state.spots.length ? 'Tap a pin to see that spot or log a hunt there.' : 'No spots yet. Tap “Add a spot” to pin your lake or pond.';
-  if (!map) return;
-  pinLayer.clearLayers();
-  const hunts = visibleHunts();
-  state.spots.forEach(s => {
-    const here = hunts.filter(h => h.spotId === s.id);
-    const birds = here.reduce((a, h) => a + sum(h.species), 0);
-    L.marker([s.lat, s.lng], { icon: pinIcon(birds) }).addTo(pinLayer).bindPopup(
-      `<div class="pop"><b>${esc(s.name)}</b>
-        <div class="meta">${here.length} hunt${here.length === 1 ? '' : 's'} · ${birds} bird${birds === 1 ? '' : 's'}</div>
-        <div class="btns"><button class="go" data-log="${s.id}">Log hunt here</button>
-        <button data-editspot="${s.id}">Edit</button><button class="danger" data-delspot="${s.id}">Delete</button></div></div>`);
-  });
-}
-$('map').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.log) { map.closePopup(); openForm(b.dataset.log); }
-  if (b.dataset.editspot) { map.closePopup(); openSpotPicker(state.spots.find(s => s.id === b.dataset.editspot)); }
-  if (b.dataset.delspot) {
-    const s = state.spots.find(x => x.id === b.dataset.delspot);
-    const n = state.hunts.filter(h => h.spotId === s.id).length;
-    if (!confirm(`Delete the pin for ${s.name}?` + (n ? ` Its ${n} hunt${n === 1 ? '' : 's'} will stay in the log.` : ''))) return;
-    state.spots = state.spots.filter(x => x.id !== s.id); markSpot(s, true);
-    state.hunts.forEach(h => { if (h.spotId === s.id) { delete h.spotId; markHunt(h); } });
-    commit(); renderAll();
-  }
-});
 
 // ---------- spot picker ----------
 let spotMap, spotMarker, spotEditing = null, spotDone = null;
-function openSpotPicker(spot, done) {
+// at = { lat, lng } starts a new spot with the pin already dropped there (used by Add from photos).
+function openSpotPicker(spot, done, at) {
   if (!hasMap) { alert('The map needs an internet connection.'); return; }
   spotEditing = spot || null; spotDone = done || null;
   $('spot-title').textContent = spot ? 'Edit spot' : 'New spot';
@@ -575,6 +648,7 @@ function openSpotPicker(spot, done) {
     spotMap.invalidateSize();
     const last = state.spots[state.spots.length - 1];
     if (spot) { spotMap.setView([spot.lat, spot.lng], 15); setSpotMarker(L.latLng(spot.lat, spot.lng)); }
+    else if (at) { spotMap.setView([at.lat, at.lng], 15); setSpotMarker(L.latLng(at.lat, at.lng)); }
     else if (last) spotMap.setView([last.lat, last.lng], 10);
     else spotMap.fitBounds(TEXAS);
     checkSpot();
@@ -600,7 +674,7 @@ $('spot-save').addEventListener('click', () => {
   } else { spot = { id: uid(), name, lat, lng }; state.spots.push(spot); }
   markSpot(spot); commit(); $('spot-modal').classList.add('hidden'); renderAll(); toast('Spot saved');
   if (spotDone) spotDone(spot);
-  else if (map) { map.invalidateSize(); map.setView([spot.lat, spot.lng], Math.max(map.getZoom(), 9)); }
+  else if (HL.homeMap && HL.homeMap.focusSpot) HL.homeMap.focusSpot(spot);
 });
 async function searchPlace() {
   const q = $('spot-search').value.trim(); if (!q) return;
@@ -627,7 +701,7 @@ let draftPhotos = [];    // [{ id, blob? }]  blob is set only for photos not sav
 let draftRemoved = [];   // ids to delete when the hunt is saved
 const photoUrls = {};
 const idb = new Promise((res, rej) => {
-  const r = indexedDB.open('huntlog', 1);
+  const r = indexedDB.open(DEMO ? 'huntlog-demo' : 'huntlog', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('photos');
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
 });
@@ -669,16 +743,17 @@ async function shrink(file) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
 }
 async function addPhotos(files) {
-  const room = MAX_PHOTOS - draftPhotos.length, list = [...files];
+  const room = MAX_PHOTOS - draftPhotos.length, list = [...files], added = [];
   if (list.length > room) toast(`Only ${MAX_PHOTOS} photos per hunt`);
   for (const f of list.slice(0, room)) {
     try {
       const blob = await shrink(f), id = uid();
       photoUrls[id] = URL.createObjectURL(blob);
-      draftPhotos.push({ id, blob });
+      draftPhotos.push({ id, blob }); added.push({ id, file: f, blob });
     } catch (e) { alert(`Couldn't read ${f.name || 'that photo'}.`); }
   }
   renderDraftPhotos();
+  if (added.length) HL.emit('photosAdded', added);
 }
 function renderDraftPhotos() {
   $('f-photos').innerHTML = draftPhotos.map(p =>
@@ -708,29 +783,45 @@ function renderSpotSelect(selected) {
     [...state.spots].sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   $('f-spot').value = state.spots.some(s => s.id === keep) ? keep : '';
 }
+function renderChips() {
+  $('f-shooter').innerHTML = SHOOTERS.map(n => { const c = sum(draftShots[n] || {});
+    return `<button type="button" data-shooter="${n}" class="${n === shooter ? 'on' : ''}">${n}${c ? ' · ' + c : ''}</button>`; }).join('');
+  $('f-crew').innerHTML = HUNTERS.map(h => `<button type="button" data-crew="${h.name}" class="${draftCrew.includes(h.name) ? 'on' : ''}">${h.name}</button>`).join('');
+}
+$('f-shooter').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { shooter = b.dataset.shooter; renderSpecies(); } });
+$('f-crew').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  draftCrew = draftCrew.includes(b.dataset.crew) ? draftCrew.filter(n => n !== b.dataset.crew) : [...draftCrew, b.dataset.crew];
+  if ((Number($('f-hunters').value) || 0) < draftCrew.length) $('f-hunters').value = draftCrew.length;
+  renderChips();
+});
 function renderSpecies() {
+  const mine = draftShots[shooter] ||= {}, all = totals();
+  renderChips();
   $('species-list').innerHTML = allSpecies().map(s => {
-    const n = draft[s] || 0;
-    return `<div class="species ${n ? 'has' : ''}"><span>${esc(s)}</span>
+    const n = mine[s] || 0, t = all[s] || 0;
+    return `<div class="species ${t ? 'has' : ''}"><span>${esc(s)}${t !== n ? `<span class="tot">${t} total</span>` : ''}</span>
       <span class="stepper">
         <button type="button" data-sp="${esc(s)}" data-d="-1" aria-label="Remove one ${esc(s)}">−</button>
         <span class="n">${n}</span>
         <button type="button" data-sp="${esc(s)}" data-d="1" aria-label="Add one ${esc(s)}">+</button>
       </span></div>`;
   }).join('');
-  $('f-total').textContent = sum(draft);
+  $('f-total').textContent = sum(all);
 }
 $('species-list').addEventListener('click', e => {
   const b = e.target.closest('button[data-sp]'); if (!b) return;
-  const s = b.dataset.sp, n = Math.max(0, (draft[s] || 0) + Number(b.dataset.d));
-  if (n) draft[s] = n; else delete draft[s];
+  const mine = draftShots[shooter] ||= {};
+  const s = b.dataset.sp, n = Math.max(0, (mine[s] || 0) + Number(b.dataset.d));
+  if (n) mine[s] = n; else delete mine[s];
   renderSpecies();
 });
 function addSpecies() {
   const name = $('new-species').value.trim(); if (!name) return;
   const existing = allSpecies().find(s => s.toLowerCase() === name.toLowerCase());
   if (!existing) { state.extraSpecies.push(name); save(); }
-  draft[existing || name] = (draft[existing || name] || 0) + 1;
+  const mine = draftShots[shooter] ||= {};
+  mine[existing || name] = (mine[existing || name] || 0) + 1;
   $('new-species').value = '';
   renderSpecies();
 }
@@ -739,11 +830,12 @@ $('new-species').addEventListener('keydown', e => { if (e.key === 'Enter') { e.p
 $('new-spot-btn').addEventListener('click', () => openSpotPicker(null, spot => renderSpotSelect(spot.id)));
 
 function openForm(spotId) {
-  editingId = null; draft = {}; draftPhotos = []; draftRemoved = []; renderDraftPhotos();
+  editingId = null; draftShots = {}; shooter = 'Group'; draftCrew = [...(state.lastCrew || [])];
+  draftPhotos = []; draftRemoved = []; renderDraftPhotos();
   $('hunt-form').reset(); $('f-date').value = today(); $('f-spot').required = true;
   $('form-title').textContent = 'Log a hunt'; $('save-btn').textContent = 'Save hunt';
   renderSpotSelect(spotId || (state.spots.length === 1 ? state.spots[0].id : ''));
-  renderSpecies(); show('log');
+  renderSpecies(); show('log'); HL.emit('formOpen', null);
 }
 $('log-btn').addEventListener('click', () => openForm());
 $('back-btn').addEventListener('click', () => show(editingId ? 'hunts' : 'home'));
@@ -758,11 +850,16 @@ $('hunt-form').addEventListener('submit', async e => {
     spotId: spot ? spot.id : undefined,
     location: spot ? spot.name : (old ? old.location : ''),
     hunters: Number($('f-hunters').value) || null,
-    species: { ...draft },
+    species: totals(),
     notes: $('f-notes').value.trim(),
     photos: draftPhotos.map(p => p.id),
     by: old ? old.by : state.name || undefined,
+    x: { ...(old && old.x), crew: [...draftCrew],
+      shots: Object.fromEntries(Object.entries(draftShots).filter(([, o]) => sum(o) > 0).map(([k, o]) => [k, { ...o }])) },
   };
+  const speciesBefore = new Set(state.hunts.filter(h => h.id !== hunt.id).flatMap(h => Object.keys(h.species)));
+  HL.emit('formCollect', hunt, old || null);
+  state.lastCrew = [...draftCrew];
   try {
     await Promise.all(draftPhotos.filter(p => p.blob).map(p => putPhoto(p.id, p.blob)));
     await Promise.all(draftRemoved.map(delPhoto));
@@ -775,17 +872,19 @@ $('hunt-form').addEventListener('submit', async e => {
   toast(editingId ? 'Hunt updated' : 'Hunt saved');
   const wasEdit = editingId; editingId = null;
   renderAll(); show(wasEdit ? 'hunts' : 'home');
+  HL.emit('saved', hunt, { isNew: !wasEdit, speciesBefore });
 });
 
 function editHunt(id) {
   const h = state.hunts.find(x => x.id === id); if (!h) return;
-  editingId = id; draft = { ...h.species };
+  editingId = id; shooter = 'Group'; draftCrew = [...HL.crewOf(h)];
+  draftShots = JSON.parse(JSON.stringify(HL.shotsOf(h)));
   draftPhotos = (h.photos || []).map(id => ({ id })); draftRemoved = []; renderDraftPhotos();
   $('f-date').value = h.date; renderSpotSelect(h.spotId || '');
   $('f-spot').required = !!h.spotId || !h.location;
   $('f-hunters').value = h.hunters || ''; $('f-notes').value = h.notes || '';
   $('form-title').textContent = 'Edit hunt'; $('save-btn').textContent = 'Update hunt';
-  renderSpecies(); show('log');
+  renderSpecies(); show('log'); HL.emit('formOpen', h);
 }
 function deleteHunt(id) {
   const h = state.hunts.find(x => x.id === id);
@@ -798,15 +897,22 @@ function deleteHunt(id) {
 function renderSeasons() {
   const cur = $('season').value;
   const years = [...new Set([seasonOf(today()), ...state.hunts.map(h => seasonOf(h.date))])].sort((a, b) => b - a);
-  $('season').innerHTML = years.map(y => `<option value="${y}">${seasonLabel(y)}</option>`).join('') + '<option value="all">All seasons</option>';
+  $('season').innerHTML = years.map(y => `<option value="${y}">${seasonLabel(y)} Season</option>`).join('') + '<option value="all">All time</option>';
   $('season').value = [...$('season').options].some(o => o.value === cur) ? cur : String(seasonOf(today()));
+  const i = $('season').selectedIndex, n = years.length;   // options run newest first, then All time
+  $('season-prev').disabled = i >= n - 1; $('season-next').disabled = i === 0 || i >= n;
 }
+// 'all' or a season's starting year; every list, counter, map and module reads the season through this.
+HL.season = () => { const v = $('season').value; return v === 'all' ? 'all' : Number(v); };
+function stepSeason(d) { const el = $('season'); el.selectedIndex = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + d)); renderAll(); }
+$('season-prev').addEventListener('click', () => stepSeason(1));
+$('season-next').addEventListener('click', () => stepSeason(-1));
 function huntCard(h, actions) {
   const chips = Object.entries(h.species).sort((a, b) => b[1] - a[1])
     .map(([s, n]) => `<span class="chip">${n} ${esc(s)}</span>`).join('');
   return `<div class="card" data-hunt="${h.id}">
     <div class="top"><div><div class="loc">${esc(h.location)}</div>
-      <div class="meta">${fmtDate(h.date)}${h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
+      <div class="meta">${fmtDate(h.date)}${HL.crewOf(h).length ? ' · ' + HL.crewOf(h).map(esc).join(', ') : h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
       <div class="count">${sum(h.species)} 🦆</div></div>
     ${chips ? `<div class="chips">${chips}</div>` : ''}
     ${(h.photos || []).length ? `<div class="photos">${h.photos.map(id => `<img data-photo="${id}" alt="Hunt photo">`).join('')}</div>` : ''}
@@ -839,7 +945,7 @@ function renderDetail() {
   const sp = Object.entries(h.species).sort((a, b) => b[1] - a[1]), max = sp.length ? sp[0][1] : 1;
   $('detail-body').innerHTML = `
     <div class="d-head"><div><div class="loc">${esc(h.location || 'Unknown spot')}</div>
-      <div class="d-meta">${fmtDate(h.date)}${h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
+      <div class="d-meta">${fmtDate(h.date)}${HL.crewOf(h).length ? ' · ' + HL.crewOf(h).map(esc).join(', ') : ''}${h.hunters ? ` · ${h.hunters} gun${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
       <div class="count">${sum(h.species)} 🦆</div></div>
     <h2>Birds</h2>
     ${sp.length ? sp.map(([s, n]) => `<div class="bar-row"><span>${esc(s)}</span><span class="track"><span class="fill" style="width:${(n / max * 100).toFixed(1)}%"></span></span><span class="num">${n}</span></div>`).join('') : '<div class="d-meta">No birds logged.</div>'}
@@ -863,6 +969,7 @@ function renderDetail() {
     detailPin = L.marker([spot.lat, spot.lng], { icon: pinIcon(sum(h.species)) }).addTo(detailMap).bindTooltip(spot.name);
     setTimeout(() => { detailMap.invalidateSize(); detailMap.setView([spot.lat, spot.lng], 15); }, 50);
   }
+  HL.emit('detail', h);
 }
 $('detail-back').addEventListener('click', () => { const to = detailFrom; detailId = null; show(to); });
 $('detail-edit').addEventListener('click', () => editHunt(detailId));
@@ -890,15 +997,21 @@ function renderStats() {
     locs.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${v.hunts}</td><td>${v.birds}</td><td>${(v.birds / v.hunts).toFixed(1)}</td></tr>`).join('') + '</table>'
     : '<div class="empty">Nothing yet.</div>';
 }
-function renderAll() { renderSeasons(); renderHunts(); renderStats(); renderPins(); renderSpotSelect(); if (detailId && !$('view-detail').classList.contains('hidden')) renderDetail(); }
-$('season').addEventListener('change', () => { renderHunts(); renderStats(); renderPins(); });
+function renderAll() {
+  renderSeasons(); renderHunts(); renderStats(); renderSpotSelect();
+  if (HL.homeMap) HL.homeMap.render();
+  if (detailId && !$('view-detail').classList.contains('hidden')) renderDetail();
+  HL.emit('render');
+}
+$('season').addEventListener('change', renderAll);
 
 // ---------- nav ----------
 function show(view) {
-  ['home', 'log', 'hunts', 'stats', 'detail'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
+  ['home', 'log', 'hunts', 'stats', 'detail', 'duckdex'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === (view === 'log' ? 'home' : view === 'detail' ? detailFrom : view)));
   window.scrollTo(0, 0);
-  if (view === 'home' && map) setTimeout(() => map.invalidateSize(), 0);
+  if (view === 'home' && HL.homeMap && HL.homeMap.resize) setTimeout(() => HL.homeMap.resize(), 0);
+  HL.emit('view', view);
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { editingId = null; show(b.dataset.view); } });
 $('add-spot-btn').addEventListener('click', () => openSpotPicker());
@@ -913,7 +1026,7 @@ const toDataUrl = blob => new Promise(r => { const f = new FileReader(); f.onloa
 $('export-json').addEventListener('click', async () => {
   const photos = {};
   for (const h of state.hunts) for (const id of h.photos || []) { const b = await getPhoto(id); if (b) photos[id] = await toDataUrl(b); }
-  download(`hunt-log-${today()}.json`, JSON.stringify({ hunts: state.hunts, spots: state.spots, extraSpecies: state.extraSpecies, photos }), 'application/json');
+  download(`hunt-log-${today()}.json`, JSON.stringify({ hunts: state.hunts, spots: state.spots, extraSpecies: state.extraSpecies, meta: state.meta, photos }), 'application/json');
 });
 $('export-csv').addEventListener('click', () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -933,7 +1046,7 @@ $('import-file').addEventListener('change', async e => {
     if (!Array.isArray(data.hunts)) throw new Error();
     const ids = new Set(state.hunts.map(h => h.id));
     const fresh = data.hunts.filter(h => h && h.id && h.date && h.location && h.species && !ids.has(h.id));
-    state.hunts.push(...fresh); fresh.forEach(h => markHunt(h));
+    fresh.forEach(h => h.x ||= {}); state.hunts.push(...fresh); fresh.forEach(h => markHunt(h));
     for (const h of fresh) for (const id of h.photos || []) {
       const d = data.photos && data.photos[id];
       if (typeof d === 'string' && d.startsWith('data:image/')) { await putPhoto(id, await (await fetch(d)).blob()); state.pending.photoUp.push(id); }
@@ -945,8 +1058,19 @@ $('import-file').addEventListener('change', async e => {
   } catch (err) { alert('That file is not a Hunt Log backup.'); }
 });
 
-initMap(); renderAll();
-renderInvite(); boot();
+</script>
+<script src="js/demo.js"></script>
+<script src="js/homemap.js"></script>
+<script src="js/miles.js"></script>
+<script src="js/leaderboard.js"></script>
+<script src="js/conditions.js"></script>
+<script src="js/trophies.js"></script>
+<script src="js/duckdex.js"></script>
+<script src="js/wrapped.js"></script>
+<script src="js/memories.js"></script>
+<script>
+if (HL.homeMap) HL.homeMap.init();
+renderAll(); renderInvite(); boot();
 </script>
 </body>
 </html>
