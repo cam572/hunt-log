@@ -374,13 +374,13 @@
 const DEMO = /[?&]demo=1/.test(location.search);
 const HUNTERS = [
   // Cam moved to Austin for 2026–27; through the 2025–26 season everyone drove from Tyler (js/miles.js reads `past`).
-  { name: 'Cam', home: 'Austin', lat: 30.2672, lng: -97.7431, past: [{ through: 2025, home: 'Tyler', lat: 32.3513, lng: -95.3011 }] },
+  { name: 'Cammy', home: 'Austin', lat: 30.2672, lng: -97.7431, past: [{ through: 2025, home: 'Tyler', lat: 32.3513, lng: -95.3011 }] },
   { name: 'Lyno', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
-  { name: 'Tanner', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
+  { name: 'TC', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
 ];
 const SHOOTERS = ['Group', ...HUNTERS.map(h => h.name)];
 // A hunter who changed names: hunts saved under the old name are read as the new one.
-const RENAMED = { Jaren: 'Lyno' };
+const RENAMED = { Jaren: 'Lyno', Tanner: 'TC', Cam: 'Cammy' };
 function fixNames(x) {
   if (!x) return x;
   const nm = n => RENAMED[n] || n, keys = o => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [nm(k), v]));

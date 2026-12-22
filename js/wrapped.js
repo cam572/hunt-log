@@ -8,7 +8,7 @@
   'use strict';
 
   /* ================================ pure stats (node-testable) ================================ */
-  const PEOPLE = ['Cam', 'Lyno', 'Tanner'];
+  const PEOPLE = ['Cammy', 'Lyno', 'TC'];
   const yearOf = date => { const p = String(date).split('-').map(Number); return p[1] >= 7 ? p[0] : p[0] - 1; };
   const labelOf = y => `${y}–${String((y + 1) % 100).padStart(2, '0')}`;
   const num = v => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
