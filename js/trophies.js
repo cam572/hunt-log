@@ -96,7 +96,8 @@
     const ft = firstTaken(item.id);
     return ft ? { name: item.id, hunt: ft.hunt, by: ft.by, count: speciesUnlocked().length } : null;
   }
-  const blocked = () => !!document.hidden || visible('gate') || visible('view-log') || visible('spot-modal') || visible('lightbox');
+  const blocked = () => !!document.hidden || document.documentElement.classList.contains('rc-lock') ||   // rc-lock: the season recap or its music screen is open
+    visible('gate') || visible('view-log') || visible('spot-modal') || visible('lightbox');
   function kick(ms) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, ms == null ? 350 : ms); }
   function pump() {
     clearTimeout(pumpTimer);
@@ -109,7 +110,11 @@
   // Anything in the log this device has not seen yet gets its reveal once.
   function scan() {
     if (!ensureSeen()) return;
-    for (const s of speciesUnlocked()) if (!seen.species.has(s)) enqueue('species', s);
+    const fresh = speciesUnlocked().filter(s => !seen.species.has(s));
+    if (fresh.length > 3) {   // catching up after a long gap: one note, not a stack of cards
+      fresh.forEach(s => seen.species.add(s)); saveSeen();
+      try { toast(`${fresh.length} new species in the Duckdex`); } catch (e) {}
+    } else for (const s of fresh) enqueue('species', s);
     for (const b of allBands()) if (!seen.bands.has(b.key)) enqueue('band', b.key);
     if (queue.length) kick();
   }
@@ -150,10 +155,18 @@
         ${meta ? `<div class="trp-meta">${meta}</div>` : ''}
       </div>`;
   }
+  // The Duckdex illustration for a species; a loose name like "Merganser" borrows the first species that contains it.
+  function artFor(name) {
+    try {
+      const dx = HL.duckdex, list = (dx && dx.species) || [], c = dx && dx.canon ? dx.canon(name) : name, low = String(name || '').toLowerCase();
+      const hit = list.find(x => x.name === c) || (low.length > 3 && list.find(x => x.name.toLowerCase().includes(low)));
+      return hit ? hit.image : '';
+    } catch (e) { return ''; }
+  }
   function speciesRevealHtml(d) {
     const h = d.hunt || {}, n = Number(d.count) || 0;
     return `<div class="trp-card">
-        <div class="trp-badge"><span>🦆</span></div>
+        <div class="trp-badge${artFor(d.name) ? ' trp-art' : ''}">${artFor(d.name) ? `<img src="${esc(artFor(d.name))}" alt="">` : '<span>🦆</span>'}</div>
         <div class="trp-kicker">New species unlocked</div>
         <div class="trp-name">${esc(d.name)}</div>
         <div class="trp-rule"></div>
