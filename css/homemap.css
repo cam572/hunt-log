@@ -1,5 +1,5 @@
 /* homemap: stylized Texas map, pins, spot sheet (js/homemap.js) */
-#map.hm { position: relative; background:
+#map.hm { position: relative; height: 410px; background:
     radial-gradient(ellipse at 55% 55%, rgba(244,122,31,.07) 0%, rgba(244,122,31,0) 62%),
     repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 34px),
     repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 1px, transparent 1px 34px),
@@ -23,13 +23,13 @@
 /* city and lake labels */
 .hm-city, .hm-lake { pointer-events: none; }
 .hm-city i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%;
-  background: #f4f1ea; box-shadow: 0 0 0 2px rgba(8,9,11,.9), 0 0 8px rgba(244,241,234,.7); }
+  background: #EDE8DB; box-shadow: 0 0 0 2px rgba(8,9,11,.9), 0 0 8px rgba(244,241,234,.7); }
 .hm-city span { position: absolute; top: -8px; white-space: nowrap; font: 600 11px/16px var(--head, sans-serif);
-  letter-spacing: 1.1px; text-transform: uppercase; color: #e9e4da; text-shadow: 0 0 3px #08090b, 0 0 3px #08090b, 0 1px 2px #08090b; }
+  letter-spacing: 1.1px; text-transform: uppercase; color: #EDE8DB; text-shadow: 0 0 3px #08090b, 0 0 3px #08090b, 0 1px 2px #08090b; }
 .hm-city-r span { left: 8px; }
 .hm-city-l span { right: 8px; }
 .hm-lake span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); white-space: nowrap;
-  font: italic 500 10px/12px Georgia, "Times New Roman", serif; color: #bfe6ff;
+  font: italic 500 10px/12px Georgia, "Times New Roman", serif; color: #A5C4D4;
   text-shadow: 0 0 3px #08090b, 0 0 3px #08090b; opacity: 0; transition: opacity .3s; }
 .hm.hm-zin .hm-lake span { opacity: .9; }
 

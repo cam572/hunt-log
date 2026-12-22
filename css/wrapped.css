@@ -4,8 +4,8 @@
    ===================================================================================== */
 :root {
   --rc-bg: #0c0c0c;                 /* page black */
-  --rc-ink: #f4f1ea;                /* main text */
-  --rc-dim: #9c978d;                /* secondary text */
+  --rc-ink: #EDE8DB;                /* main text */
+  --rc-dim: #a39a85;                /* secondary text */
   --rc-accent: #f47a1f;             /* brand orange */
   --rc-accent-ink: #0c0c0c;         /* text on orange */
   --rc-line: rgba(255, 255, 255, .14);
@@ -17,23 +17,23 @@
   /* one accent colour per card (numbers, bars, glow) */
   --rc-c-intro: #f47a1f;
   --rc-c-totals: #f47a1f;
-  --rc-c-spots: #39b98f;            /* marsh green */
-  --rc-c-species: #f2b632;          /* corn gold */
-  --rc-c-leaders: #ff5a36;          /* blaze */
+  --rc-c-spots: #a3ad7c;            /* marsh olive, lifted for text */
+  --rc-c-species: #C5B89D;          /* sand */
+  --rc-c-leaders: #f47a1f;          /* blaze orange */
   --rc-c-bands: #cfd8de;            /* band silver */
-  --rc-c-compare: #5aa8ff;          /* first-light blue */
-  --rc-c-soundtrack: #b07cff;       /* dusk purple */
+  --rc-c-compare: #A5C4D4;          /* coastal blue */
+  --rc-c-soundtrack: #c08f6a;       /* tobacco, lifted for text */
   --rc-c-share: #f47a1f;
 
   /* one background per card */
   --rc-g-intro: radial-gradient(120% 60% at 50% 0%, rgba(244, 122, 31, .55), transparent 62%), radial-gradient(90% 50% at 50% 115%, rgba(244, 122, 31, .28), transparent 65%), linear-gradient(180deg, #1d1208, #0c0c0c 60%);
   --rc-g-totals: radial-gradient(110% 65% at 100% 0%, rgba(244, 122, 31, .6), transparent 60%), radial-gradient(80% 55% at 0% 100%, rgba(255, 183, 77, .22), transparent 62%), linear-gradient(160deg, #1f1206, #0c0c0c 58%);
-  --rc-g-spots: radial-gradient(110% 65% at 0% 0%, rgba(57, 185, 143, .5), transparent 60%), radial-gradient(85% 55% at 100% 100%, rgba(244, 122, 31, .3), transparent 62%), linear-gradient(200deg, #07140f, #0c0c0c 58%);
-  --rc-g-species: radial-gradient(110% 65% at 100% 0%, rgba(242, 182, 50, .5), transparent 60%), radial-gradient(85% 55% at 0% 100%, rgba(244, 122, 31, .32), transparent 62%), linear-gradient(160deg, #1b1505, #0c0c0c 58%);
-  --rc-g-leaders: radial-gradient(110% 65% at 0% 0%, rgba(255, 90, 54, .55), transparent 60%), radial-gradient(85% 55% at 100% 100%, rgba(244, 122, 31, .3), transparent 62%), linear-gradient(200deg, #200b06, #0c0c0c 58%);
+  --rc-g-spots: radial-gradient(110% 65% at 0% 0%, rgba(81, 88, 61, .95), transparent 60%), radial-gradient(85% 55% at 100% 100%, rgba(244, 122, 31, .3), transparent 62%), linear-gradient(200deg, #07140f, #0c0c0c 58%);
+  --rc-g-species: radial-gradient(110% 65% at 100% 0%, rgba(197, 184, 157, .38), transparent 60%), radial-gradient(85% 55% at 0% 100%, rgba(244, 122, 31, .32), transparent 62%), linear-gradient(160deg, #1b1505, #0c0c0c 58%);
+  --rc-g-leaders: radial-gradient(110% 65% at 0% 0%, rgba(244, 122, 31, .55), transparent 60%), radial-gradient(85% 55% at 100% 100%, rgba(244, 122, 31, .3), transparent 62%), linear-gradient(200deg, #200b06, #0c0c0c 58%);
   --rc-g-bands: radial-gradient(110% 65% at 100% 0%, rgba(207, 216, 222, .34), transparent 60%), radial-gradient(85% 55% at 0% 100%, rgba(244, 122, 31, .34), transparent 62%), linear-gradient(160deg, #14171a, #0c0c0c 58%);
-  --rc-g-compare: radial-gradient(110% 65% at 0% 0%, rgba(90, 168, 255, .42), transparent 60%), radial-gradient(85% 55% at 100% 100%, rgba(244, 122, 31, .34), transparent 62%), linear-gradient(200deg, #07111d, #0c0c0c 58%);
-  --rc-g-soundtrack: radial-gradient(110% 65% at 100% 0%, rgba(176, 124, 255, .45), transparent 60%), radial-gradient(85% 55% at 0% 100%, rgba(244, 122, 31, .34), transparent 62%), linear-gradient(160deg, #130b1f, #0c0c0c 58%);
+  --rc-g-compare: radial-gradient(110% 65% at 0% 0%, rgba(165, 196, 212, .4), transparent 60%), radial-gradient(85% 55% at 100% 100%, rgba(244, 122, 31, .34), transparent 62%), linear-gradient(200deg, #07111d, #0c0c0c 58%);
+  --rc-g-soundtrack: radial-gradient(110% 65% at 100% 0%, rgba(112, 81, 59, .95), transparent 60%), radial-gradient(85% 55% at 0% 100%, rgba(244, 122, 31, .34), transparent 62%), linear-gradient(160deg, #130b1f, #0c0c0c 58%);
   --rc-g-share: radial-gradient(120% 60% at 50% 0%, rgba(244, 122, 31, .5), transparent 62%), radial-gradient(90% 50% at 50% 115%, rgba(244, 122, 31, .3), transparent 65%), linear-gradient(180deg, #1d1208, #0c0c0c 60%);
 }
 
@@ -112,7 +112,7 @@ html.rc-lock, html.rc-lock body { overflow: hidden; }
 .rc-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: clamp(10px, 2.6vh, 26px); }
 .rc-stat { background: var(--rc-glass); border: 1px solid var(--rc-line); border-radius: var(--rc-radius); padding: 14px 8px; text-align: center; }
 .rc-stat b { display: block; font: 700 clamp(34px, 6vh, 48px)/1 var(--rc-head); color: var(--rc-a); font-variant-numeric: tabular-nums; }
-.rc-stat span { display: block; margin-top: 6px; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--rc-dim); }
+.rc-stat > span { display: block; margin-top: 6px; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--rc-dim); }
 
 /* best hunt */
 .rc-panel { display: flex; gap: 14px; align-items: center; background: var(--rc-glass); border: 1px solid var(--rc-line);

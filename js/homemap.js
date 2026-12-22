@@ -12,7 +12,7 @@
   const SPOT_ZOOM = 15.5;     // how tight a tapped pin zooms
   const EXIT_ZOOM = 12.5;     // zooming out past this with a spot open goes back to Texas
   const LABEL_ZOOM = 7.25;    // lake names appear from here
-  const PIN_MIN = 44, PIN_MAX = 68, PIN_GAP = 6;
+  const PIN_MIN = 44, PIN_MAX = 62, PIN_GAP = 6;
   // side: which way the name sits from the dot, so Dallas/Tyler and Austin/San Antonio stay apart
   const CITIES = [
     ['Tyler', 32.3513, -95.3011, 'r'], ['Austin', 30.2672, -97.7431, 'l'], ['Dallas', 32.7767, -96.797, 'l'],
@@ -25,7 +25,7 @@
   let minHome = 5, fitted = false;
   let fly = null;             // { dir: 'in' | 'out', from, done, timer, onEnd } while a programmatic flight runs
   let sel = null;             // { id, phase: 'fly' | 'open' } the spot whose sheet is (about to be) open
-  let sheet, popped = 0;
+  let sheet, popped = 0, cityMarkers = [];
   const recs = new Map();     // spot id -> { id, marker, lat, lng, name, total, count, size, dx, dy, key }
 
   const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -69,8 +69,9 @@
     return P;
   }
   // Pin diameter from a duck total: grows with the square root, clamped to thumb size .. PIN_MAX.
-  function pinSize(total) {
-    return Math.round(Math.max(PIN_MIN, Math.min(PIN_MAX, PIN_MIN + (PIN_MAX - PIN_MIN) * Math.sqrt(Math.max(0, total) / 80))));
+  // top = the busiest spot's total, so the best spot of the season is always the biggest pin.
+  function pinSize(total, top) {
+    return Math.round(Math.max(PIN_MIN, Math.min(PIN_MAX, PIN_MIN + (PIN_MAX - PIN_MIN) * Math.sqrt(Math.max(0, total) / Math.max(1, top || 80)))));
   }
   // Flat delta-encoded [lng, lat] * q integers -> [[lat, lng], ...]
   function decode(a, q) {
@@ -104,7 +105,7 @@
     [['hmGeo', 'hm-geo', 1], ['hmFx1', 'hm-fx hm-fx1', 2], ['hmFx2', 'hm-fx hm-fx2', 3], ['hmFx3', 'hm-fx hm-fx3', 4], ['hmLabels', 'hm-labels', 5]]
       .forEach(([name, cls, z]) => { const p = map.createPane(name, styl); p.className += ' ' + cls; p.style.zIndex = z; p.style.pointerEvents = 'none'; });
 
-    CITIES.forEach(([name, lat, lng, side]) => L.marker([lat, lng], {
+    cityMarkers = CITIES.map(([name, lat, lng, side]) => L.marker([lat, lng], {
       pane: 'hmLabels', interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'hm-city hm-city-' + side, html: `<i></i><span>${esc(name)}</span>`, iconSize: [0, 0] }),
     }).addTo(map));
@@ -146,25 +147,25 @@
       const base = { renderer: R, interactive: false, smoothFactor: 1 };
       const rings = g.outline.map(r => decode(r, q));
       const land = rings.map(r => [r]);
-      L.polygon(land, { ...base, stroke: false, fillColor: '#15191e', fillOpacity: 1 }).addTo(map);
+      L.polygon(land, { ...base, stroke: false, fillColor: '#23281a', fillOpacity: 1 }).addTo(map);
       // the glow is three stacked strokes: cheaper on phones than an SVG blur
       [[11, 0.07], [6, 0.16], [1.6, 0.95]].forEach(([weight, opacity]) =>
         L.polygon(land, { ...base, fill: false, color: '#f47a1f', weight, opacity, lineJoin: 'round' }).addTo(map));
 
       const rivers = (g.rivers || []).map(r => ({ major: !!r[1], lines: (r[2] || []).map(l => decode(l, q)).filter(l => l.length > 1) }));
-      rivers.filter(r => !r.major).forEach(r => L.polyline(r.lines, { ...base, color: '#2f7fb8', weight: 1, opacity: 0.55 }).addTo(map));
-      rivers.filter(r => r.major).forEach(r => L.polyline(r.lines, { ...base, color: '#3d9fe6', weight: 2, opacity: 0.9, lineCap: 'round' }).addTo(map));
+      rivers.filter(r => !r.major).forEach(r => L.polyline(r.lines, { ...base, color: '#7d9aa8', weight: 1, opacity: 0.5 }).addTo(map));
+      rivers.filter(r => r.major).forEach(r => L.polyline(r.lines, { ...base, color: '#A5C4D4', weight: 2, opacity: 0.9, lineCap: 'round' }).addTo(map));
 
       const lakes = (g.lakes || []).map(l => ({ name: l[0], lat: l[1], lng: l[2], ring: decode(l[4] || [], q) })).filter(l => l.ring.length > 2);
-      lakes.forEach(l => L.polygon(l.ring, { ...base, color: '#7fd0ff', weight: 1, opacity: 0.85, fillColor: '#2587d6', fillOpacity: 0.95 }).addTo(map));
+      lakes.forEach(l => L.polygon(l.ring, { ...base, color: '#cfe2ec', weight: 1, opacity: 0.85, fillColor: '#7fa8bd', fillOpacity: 0.95 }).addTo(map));
 
       // Shimmer: three copies of the water with staggered dashes of light. Only each pane's opacity is
       // animated (see css), so the glints appear to run along the rivers without repainting anything.
       FX.forEach((renderer, i) => {
-        const fx = { renderer, interactive: false, smoothFactor: 1, color: '#d6f1ff', lineCap: 'round', dashArray: '2 22', dashOffset: String(i * 8) };
+        const fx = { renderer, interactive: false, smoothFactor: 1, color: '#EDE8DB', lineCap: 'round', dashArray: '2 22', dashOffset: String(i * 8) };
         rivers.filter(r => r.major).forEach(r => L.polyline(r.lines, { ...fx, weight: 2.2, opacity: 0.9 }).addTo(map));
         lakes.forEach(l => L.polygon(l.ring, { ...fx, weight: 1.6, opacity: 0.9, dashArray: '2 13', dashOffset: String(i * 5),
-          fillColor: '#9ad8ff', fillOpacity: i ? 0 : 0.22 }).addTo(map));
+          fillColor: '#EDE8DB', fillOpacity: i ? 0 : 0.22 }).addTo(map));
       });
 
       const named = new Set();
@@ -300,6 +301,16 @@
       r.dx = finite(dx) ? dx : 0; r.dy = finite(dy) ? dy : 0;
       paint(r);
     });
+    // A city name half hidden under a pin reads worse than no name: fade out any label a pin sits on.
+    cityMarkers.forEach(m => {
+      const el = m.getElement(), sp = el && el.querySelector('span'); if (!sp) return;
+      const c = map.project(m.getLatLng(), z), w = sp.offsetWidth || 60, left = el.classList.contains('hm-city-l');
+      const bx0 = left ? c.x - 8 - w : c.x - 4, bx1 = left ? c.x + 4 : c.x + 8 + w, by0 = c.y - 9, by1 = c.y + 9;
+      const hit = list.some((r, i) => { const px = out[i].x, py = out[i].y, rad = r.size / 2 + 2;
+        const nx = Math.max(bx0, Math.min(px, bx1)), ny = Math.max(by0, Math.min(py, by1));
+        return Math.hypot(px - nx, py - ny) < rad; });
+      el.style.transition = 'opacity .3s'; el.style.opacity = hit ? '0' : '';
+    });
   }
 
   function setHint() {
@@ -314,12 +325,13 @@
     if (!map) return;
     const hunts = visibleHunts(), by = new Map();
     hunts.forEach(h => { if (!h.spotId) return; let a = by.get(h.spotId); if (!a) by.set(h.spotId, a = []); a.push(h); });
-    const live = new Set();
+    const live = new Set(), tot = a => a.reduce((n, h) => n + sum(h.species || {}), 0);
+    const top = Math.max(0, ...state.spots.map(s => (s && by.get(s.id) ? tot(by.get(s.id)) : 0)));
     state.spots.forEach(s => {
       if (!s || !s.id || !finite(s.lat) || !finite(s.lng)) return;
       live.add(s.id);
-      const here = by.get(s.id) || [], total = here.reduce((a, h) => a + sum(h.species || {}), 0);
-      const size = pinSize(total), key = `${size}|${total}`;
+      const here = by.get(s.id) || [], total = tot(here);
+      const size = pinSize(total, top), key = `${size}|${total}`;
       let r = recs.get(s.id);
       if (!r) {
         r = { id: s.id, lat: s.lat, lng: s.lng, name: s.name, total, count: here.length, size, dx: 0, dy: 0, key };

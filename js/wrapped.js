@@ -635,23 +635,25 @@
       while (maxW && g.measureText(s).width > maxW && px > 24) { px -= 4; g.font = `${weight || 700} ${px}px ${head}`; }
       g.fillStyle = color; g.fillText(s, x, y);
     };
-    let y = 120;
-    if (logo) { const w = 600, hh = w * (logo.naturalHeight / logo.naturalWidth || 2 / 3); g.drawImage(logo, (W - w) / 2, y, w, hh); y += hh; }
-    else { text('BAITED WATERS CO.', W / 2, y + 220, 96, ink, 700, W - 200); y += 400; }
-    text(r.label, W / 2, y + 150, 170, accent, 700);
-    text(soFar ? 'SEASON RECAP · SO FAR' : 'SEASON RECAP', W / 2, y + 240, 62, ink, 500, W - 200);
-    text(fmt(r.totals.ducks), W / 2, y + 590, 340, ink, 700, W - 200);
-    text(r.totals.ducks === 1 ? 'DUCK' : 'DUCKS', W / 2, y + 680, 64, accent, 500);
+    // Everything is placed top to bottom from one running y so no two rows can land on each other.
+    let y = 90;
+    if (logo) { const w = 480, hh = w * (logo.naturalHeight / logo.naturalWidth || 2 / 3); g.drawImage(logo, (W - w) / 2, y, w, hh); y += hh; }
+    else { text('BAITED WATERS CO.', W / 2, y + 190, 96, ink, 700, W - 200); y += 320; }
+    y += 140; text(r.label, W / 2, y, 160, accent, 700);
+    y += 78; text(soFar ? 'SEASON RECAP · SO FAR' : 'SEASON RECAP', W / 2, y, 58, ink, 500, W - 200);
+    y += 290; text(fmt(r.totals.ducks), W / 2, y, 300, ink, 700, W - 200);
+    y += 78; text(r.totals.ducks === 1 ? 'DUCK' : 'DUCKS', W / 2, y, 60, accent, 500);
     const cols = [[r.totals.hunts, r.totals.hunts === 1 ? 'HUNT' : 'HUNTS'], [r.totals.species, 'SPECIES'], [r.totals.days, r.totals.days === 1 ? 'DAY' : 'DAYS']];
-    cols.forEach(([n, k], i) => { const x = W / 2 + (i - 1) * 300; text(fmt(n), x, y + 880, 130, ink, 700); text(k, x, y + 940, 38, dim, 500); });
-    g.fillStyle = accent; g.fillRect(W / 2 - 60, y + 990, 120, 6);
+    y += 170; cols.forEach(([n, k], i) => { const x = W / 2 + (i - 1) * 300; text(fmt(n), x, y, 120, ink, 700); text(k, x, y + 54, 36, dim, 500); });
+    y += 110; g.fillStyle = accent; g.fillRect(W / 2 - 60, y, 120, 6);
     const lines = [];
     if (r.topSpecies[0]) lines.push(['TOP BIRD', `${r.topSpecies[0].name} · ${fmt(r.topSpecies[0].count)}`]);
     if (r.bestSpot) lines.push(['BEST SPOT', `${r.bestSpot.name} · ${fmt(r.bestSpot.ducks)}`]);
     if (r.leaderboard.winners.length) lines.push([r.leaderboard.winners.length > 1 ? 'TOP GUNS' : 'TOP GUN', `${r.leaderboard.winners.join(' & ')} · ${fmt(r.leaderboard.ranked[0].ducks)}`]);
     else if (r.bestHunt) lines.push(['BEST HUNT', `${fmt(r.bestHunt.ducks)} at ${r.bestHunt.location}`]);
-    let ly = Math.min(y + 1090, H - 110 - lines.length * 118);
-    lines.forEach(([k, v]) => { text(k, W / 2, ly, 34, accent, 500); text(v, W / 2, ly + 62, 58, ink, 700, W - 200); ly += 118; });
+    const step = Math.min(132, (H - 150 - (y + 80)) / Math.max(1, lines.length));
+    let ly = y + 80;
+    lines.forEach(([k, v]) => { text(k, W / 2, ly, 32, accent, 500); text(v, W / 2, ly + 60, 56, ink, 700, W - 200); ly += step; });
     text('BAITED WATERS CO. HUNT LOG', W / 2, H - 84, 34, dim, 500);
     return c;
   }
@@ -694,13 +696,15 @@
   let listHtml = null;
   function renderList() {
     let slot; try { slot = HL.slot('stats-extra', 'recap-list'); } catch (e) { return; }
-    const years = seasonYears();
+    // Only finished seasons get a recap; the one in progress stays hidden until it ends.
+    const years = seasonYears().filter(ended), live = seasonYears().filter(y => !ended(y));
     const html = `<h2>Season Recap</h2>` + (years.length
-      ? `<div class="rc-list">${years.map(y => { const done = ended(y), n = Object.keys(songsFor(y)).length;
+      ? `<div class="rc-list">${years.map(y => { const n = Object.keys(songsFor(y)).length;
         return `<button type="button" class="rc-list-btn" data-recap="${y}"><span class="rc-list-play" aria-hidden="true">▶</span>
-          <span class="rc-list-t"><b>${done ? `${h(labelOf(y))} Season Recap` : `${h(labelOf(y))} so far`}</b>
-          <small>${done ? 'The whole season, card by card' : 'Preview: the season is still going'}${n ? ` · ${plural(n, 'song')}` : ''}</small></span></button>`; }).join('')}
-        </div>` : '<div class="empty">Log a hunt and your Season Recap shows up here.</div>')
+          <span class="rc-list-t"><b>${h(labelOf(y))} Season Recap</b>
+          <small>The whole season, card by card${n ? ` · ${plural(n, 'song')}` : ''}</small></span></button>`; }).join('')}
+        </div>` : '')
+      + (live.length ? `<div class="empty">The ${h(labelOf(live[0]))} recap unlocks when the season ends.</div>` : '')
       + `<button type="button" class="rc-list-music" data-recap-music="1">♪ Season soundtrack</button>`;
     if (html === listHtml && slot.firstChild) return;
     listHtml = html; slot.innerHTML = html;

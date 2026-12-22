@@ -400,7 +400,9 @@
   function renderCase() {
     const box = HL.slot('stats-extra', 'trophy-case');
     const earned = allBands().reverse();   // newest first
-    const locked = lockedCount(earned.length);
+    // No bands yet: no Trophy Case at all. It appears with the first band.
+    if (!earned.length) { if (box.childElementCount) box.innerHTML = ''; caseHtml = null; return; }
+    const locked = 0;
     const html = `<h2>Trophy case</h2>
       <div class="trp-sub">${earned.length ? `${earned.length} banded bird${earned.length === 1 ? '' : 's'} · all time` : 'No bands yet. The first one lands here.'}</div>
       <div class="trp-case">
