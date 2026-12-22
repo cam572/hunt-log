@@ -778,7 +778,7 @@
       popT = null;
       let member; try { member = state.member; } catch (e) { member = null; }
       if (document.querySelector('.trp-ov')) return setTimeout(maybePop, 1500);   // an unlock card is up: wait for it
-      if (S || !member || visible('gate') || visible('view-log') || visible('spot-modal') || visible('lightbox') || musicOpen()) return;   // retried on the next render / view change
+      if (S || !member || visible('who') || visible('gate') || visible('view-log') || visible('spot-modal') || visible('lightbox') || musicOpen()) return;   // retried on the next render / view change
       const y = dueSeason(); if (y === null) return;
       openRecap(y, { auto: true });
     }, 900);

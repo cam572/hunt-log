@@ -163,6 +163,15 @@
   #gate .box { width: min(100%, 380px); text-align: center; }
   #gate img { width: min(100%, 300px); height: auto; }
   #gate p { color: var(--muted); margin: 6px 0 16px; }
+  #who { position: fixed; inset: 0; z-index: 3900; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 20px; overflow: auto; }
+  #who.hidden { display: none; }
+  #who .box { width: min(100%, 380px); text-align: center; }
+  #who img { width: min(100%, 240px); height: auto; }
+  #who h2 { margin: 8px 0 4px; }
+  #who p { color: var(--muted); margin: 0 0 18px; }
+  #who button { display: block; width: 100%; margin: 10px 0; padding: 18px; font: 700 22px/1 var(--head); letter-spacing: 2px; text-transform: uppercase;
+    background: var(--panel); color: var(--text); border: 2px solid var(--accent); border-radius: 14px; }
+  #who button:active { background: var(--accent); color: var(--accent-ink); }
   #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--accent);
     color: var(--accent-ink); padding: 10px 18px; border-radius: 999px; font-weight: 700; opacity: 0;
     transition: opacity .2s; pointer-events: none; z-index: 3000; }
@@ -183,13 +192,13 @@
   .sexnote { color: var(--muted); font-size: 12px; }
   nav button { font-size: 14px; }
 </style>
-<link rel="stylesheet" href="css/homemap.css?v=12212209">
-<link rel="stylesheet" href="css/leaderboard.css?v=12212209">
-<link rel="stylesheet" href="css/conditions.css?v=12212209">
-<link rel="stylesheet" href="css/trophies.css?v=12212209">
-<link rel="stylesheet" href="css/duckdex.css?v=12212209">
-<link rel="stylesheet" href="css/wrapped.css?v=12212209">
-<link rel="stylesheet" href="css/memories.css?v=12212209">
+<link rel="stylesheet" href="css/homemap.css?v=12212214">
+<link rel="stylesheet" href="css/leaderboard.css?v=12212214">
+<link rel="stylesheet" href="css/conditions.css?v=12212214">
+<link rel="stylesheet" href="css/trophies.css?v=12212214">
+<link rel="stylesheet" href="css/duckdex.css?v=12212214">
+<link rel="stylesheet" href="css/wrapped.css?v=12212214">
+<link rel="stylesheet" href="css/memories.css?v=12212214">
 </head>
 <body>
 <header>
@@ -308,8 +317,8 @@
     <div id="s-locations"></div>
     <div id="stats-extra"></div>
     <h2>Sharing</h2>
-    <label for="my-name">Your name (shown on hunts you log from this phone)</label>
-    <input id="my-name" maxlength="40" placeholder="Optional">
+    <label for="my-name">This phone belongs to (shown on hunts you log)</label>
+    <select id="my-name"></select>
     <div class="data-actions" style="margin-top:10px"><button type="button" class="invite-btn">Send invite link</button></div>
     <h2>Data</h2>
     <div class="data-actions">
@@ -351,6 +360,14 @@
     <img src="logo.webp" alt="Baited Waters Co." width="1536" height="1024">
     <h2>Private hunt log</h2>
     <p id="gate-text">Open the invite link you were sent to get in.</p>
+  </div>
+</div>
+<div id="who" class="hidden" role="dialog" aria-modal="true" aria-label="Who is this?">
+  <div class="box">
+    <img src="logo.webp" alt="Baited Waters Co." width="1536" height="1024">
+    <h2>Who's this?</h2>
+    <p>Tap your name so the crew can see who logged each hunt.</p>
+    <div id="who-list"></div>
   </div>
 </div>
 <div id="lightbox" class="hidden"><img alt="Hunt photo"></div>
@@ -450,7 +467,7 @@ function load() {
     pending: { hunts: {}, spots: {}, photoUp: [], photoDel: [] } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.hunts)) { s.hunts.forEach(h => h.x = fixNames(h.x || {})); if (s.lastCrew) s.lastCrew = s.lastCrew.map(n => RENAMED[n] || n); return { ...blank, ...s, pending: { ...blank.pending, ...s.pending } }; }
+    if (s && Array.isArray(s.hunts)) { s.hunts.forEach(h => { h.x = fixNames(h.x || {}); if (RENAMED[h.by]) h.by = RENAMED[h.by]; }); if (s.lastCrew) s.lastCrew = s.lastCrew.map(n => RENAMED[n] || n); return { ...blank, ...s, pending: { ...blank.pending, ...s.pending } }; }
   } catch (e) {}
   return blank;
 }
@@ -492,7 +509,7 @@ const huntRow = (h, deleted) => ({ id: h.id, date: h.date, spot_id: h.spotId || 
   hunters: h.hunters || null, species: h.species || {}, notes: h.notes || '', photos: h.photos || [],
   logged_by: h.by || null, deleted: !!deleted, updated_at: stamp() });
 const rowHunt = r => ({ id: r.id, date: r.date, spotId: r.spot_id || undefined, location: r.location, hunters: r.hunters,
-  species: r.species || {}, notes: r.notes || '', photos: r.photos || [], by: r.logged_by || undefined });
+  species: r.species || {}, notes: r.notes || '', photos: r.photos || [], by: RENAMED[r.logged_by] || r.logged_by || undefined });
 // Extras ride in "side rows" of the hunts table: id 'x:<huntId>' for a hunt's extras and 'meta:<key>' for
 // crew-wide settings, payload in the species column, always flagged deleted so older copies of the app skip them.
 const sideRow = (id, date, payload) => ({ id, date, spot_id: null, location: '', hunters: null, species: payload || {},
@@ -627,7 +644,7 @@ async function boot() {
 }
 function renderInvite() {
   $('invite-banner').classList.toggle('hidden', !state.showInvite);
-  $('my-name').value = state.name || '';
+  $('my-name').innerHTML = HUNTERS.map(h => `<option>${h.name}</option>`).join(''); $('my-name').value = state.name || '';
 }
 document.addEventListener('click', async e => {
   if (!e.target.closest('.invite-btn')) return;
@@ -640,6 +657,31 @@ document.addEventListener('click', async e => {
   if (state.showInvite) { state.showInvite = false; save(); renderInvite(); }
 });
 $('my-name').addEventListener('change', e => { state.name = e.target.value.trim(); save(); sync(); });
+
+// ---------- who is on this phone, and the crew-wide "start over" ----------
+// meta 'reset' = { id }: every phone that has not applied that id forgets its name and replays the unlock cards and the season recap.
+const ASK_WHO = !DEMO || /[?&]who=1/.test(location.search);
+const knownName = () => HUNTERS.some(h => h.name === state.name);
+function applyReset() {
+  const r = state.meta && state.meta.reset, id = r && r.id ? String(r.id) : '';
+  if (!id || !(DEMO || state.synced) || !(HL.trophies && HL.trophies.replay)) return;   // modules not loaded yet: try again on the next render
+  let done = ''; try { done = localStorage.getItem(KEY + '.reset') || ''; } catch (e) {}
+  if (done === id) return;
+  try { localStorage.setItem(KEY + '.reset', id); localStorage.removeItem(KEY + '.recapShown'); } catch (e) {}
+  state.name = ''; save();
+  if (HL.trophies && HL.trophies.replay) HL.trophies.replay();
+}
+function askWho() {
+  if (!ASK_WHO || !state.member || knownName() || !$('gate').classList.contains('hidden')) return;
+  if (RENAMED[state.name]) { state.name = RENAMED[state.name]; save(); return; }
+  $('who-list').innerHTML = HUNTERS.map(h => `<button type="button" data-who="${h.name}">${h.name}</button>`).join('');
+  $('who').classList.remove('hidden');
+}
+$('who-list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-who]'); if (!b) return;
+  state.name = b.dataset.who; save(); $('who').classList.add('hidden');
+  toast(`You're in as ${state.name}`); renderInvite(); renderAll(); if (!DEMO) sync();
+});
 
 // ---------- maps ----------
 const hasMap = !!window.L;
@@ -1053,6 +1095,7 @@ function renderStats() {
     : '<div class="empty">Nothing yet.</div>';
 }
 function renderAll() {
+  applyReset(); askWho();
   renderSeasons(); renderHunts(); renderStats(); renderSpotSelect();
   if (HL.homeMap) HL.homeMap.render();
   if (detailId && !$('view-detail').classList.contains('hidden')) renderDetail();
@@ -1115,15 +1158,15 @@ $('import-file').addEventListener('change', async e => {
 });
 
 </script>
-<script src="js/demo.js?v=12212209"></script>
-<script src="js/homemap.js?v=12212209"></script>
-<script src="js/miles.js?v=12212209"></script>
-<script src="js/leaderboard.js?v=12212209"></script>
-<script src="js/conditions.js?v=12212209"></script>
-<script src="js/trophies.js?v=12212209"></script>
-<script src="js/duckdex.js?v=12212209"></script>
-<script src="js/wrapped.js?v=12212209"></script>
-<script src="js/memories.js?v=12212209"></script>
+<script src="js/demo.js?v=12212214"></script>
+<script src="js/homemap.js?v=12212214"></script>
+<script src="js/miles.js?v=12212214"></script>
+<script src="js/leaderboard.js?v=12212214"></script>
+<script src="js/conditions.js?v=12212214"></script>
+<script src="js/trophies.js?v=12212214"></script>
+<script src="js/duckdex.js?v=12212214"></script>
+<script src="js/wrapped.js?v=12212214"></script>
+<script src="js/memories.js?v=12212214"></script>
 <script>
 if (HL.homeMap) HL.homeMap.init();
 renderAll(); renderInvite(); boot();

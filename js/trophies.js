@@ -54,6 +54,7 @@
 
   // ---------- per-device "seen" list ----------
   let seen = null;   // { species: Set, bands: Set } once this device has a baseline
+  let replayAll = false;   // set by replay(): show every unlock card again, however many
   function loadSeen() {
     try {
       const s = JSON.parse(localStorage.getItem(SEEN_KEY));
@@ -96,7 +97,7 @@
     const ft = firstTaken(item.id);
     return ft ? { name: item.id, hunt: ft.hunt, by: ft.by, count: speciesUnlocked().length } : null;
   }
-  const blocked = () => !!document.hidden || document.documentElement.classList.contains('rc-lock') ||   // rc-lock: the season recap or its music screen is open
+  const blocked = () => !!document.hidden || visible('who') || document.documentElement.classList.contains('rc-lock') ||   // rc-lock: the season recap or its music screen is open
     visible('gate') || visible('view-log') || visible('spot-modal') || visible('lightbox');
   function kick(ms) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, ms == null ? 350 : ms); }
   function pump() {
@@ -111,10 +112,11 @@
   function scan() {
     if (!ensureSeen()) return;
     const fresh = speciesUnlocked().filter(s => !seen.species.has(s));
-    if (fresh.length > 3) {   // catching up after a long gap: one note, not a stack of cards
+    if (fresh.length > 3 && !replayAll) {   // catching up after a long gap: one note, not a stack of cards
       fresh.forEach(s => seen.species.add(s)); saveSeen();
       try { toast(`${fresh.length} new species in the Duckdex`); } catch (e) {}
     } else for (const s of fresh) enqueue('species', s);
+    replayAll = false;
     for (const b of allBands()) if (!seen.bands.has(b.key)) enqueue('band', b.key);
     if (queue.length) kick();
   }
@@ -465,6 +467,7 @@
       }
       kick(0);
     },
+    replay() { seen = { species: new Set(), bands: new Set() }; saveSeen(); replayAll = true; },
     resetSeen() { try { localStorage.removeItem(SEEN_KEY); } catch (e) {} seen = null; },
     _t: { bandsOf, bandKey, shooterOf, lockedCount, speciesChoices, ensureSeen, scan, pump, queue, seenState: () => seen, showing: () => showing, dismiss },
   };
