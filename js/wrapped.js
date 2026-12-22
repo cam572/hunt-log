@@ -171,7 +171,7 @@
   const MAX_MP3 = 15 * 1024 * 1024;
   const BUCKET = 'music';
   const NOT_SETUP = "Music storage isn't set up yet.";
-  const FADE_MS = 900;
+  const FADE_MS = 1800, FADE_FAST = 320;   // card-to-card crossfade; short one when taps come faster than a fade
   const el = id => document.getElementById(id);
   const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Math.round(n).toLocaleString();
@@ -215,7 +215,10 @@
     for (const src of [meta, demoSongs[y]]) {
       if (src && typeof src === 'object') for (const c of SONG_CARDS) {
         const s = src[c.key];
-        if (s && typeof s === 'object' && s.path) out[c.key] = { title: String(s.title || 'Untitled'), artist: String(s.artist || ''), path: String(s.path) };
+        if (s && typeof s === 'object' && s.path) {
+          out[c.key] = { title: String(s.title || 'Untitled'), artist: String(s.artist || ''), path: String(s.path) };
+          if (typeof s.start === 'number' && s.start >= 0) out[c.key].start = s.start;   // optional: seconds in to start from
+        }
       }
     }
     return out;
@@ -238,9 +241,9 @@
     return (loading[path] = p);
   }
 
-  // Two audio elements crossfaded with volume ramps. Where the element volume can't be set (iPhone),
-  // the ramps run on Web Audio gain nodes instead.
-  const audio = { els: [], gains: null, master: null, ctx: null, unlocked: false, active: -1, curId: null, timers: [null, null], want: undefined };
+  // Two audio elements crossfaded with equal-power volume ramps. Where the element volume can't be set
+  // (iPhone), the ramps are scheduled on Web Audio gain nodes instead.
+  const audio = { els: [], gains: null, master: null, ctx: null, unlocked: false, active: -1, curId: null, timers: [null, null], fx: [null, null], busyUntil: 0, want: undefined };
   const isMuted = () => lsGet('.recapMute') === '1';
   function silentUrl() {
     const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
@@ -283,39 +286,77 @@
     try { if (audio.gains) audio.gains[i].gain.value = v; else audio.els[i].volume = v; } catch (e) {}
   }
   function getLevel(i) { try { return audio.gains ? audio.gains[i].gain.value : audio.els[i].volume; } catch (e) { return 0; } }
+  // Equal-power: up on a sine, down on a cosine, so two crossing ramps keep the same loudness in the middle.
+  const curveAt = (from, to, k) => (to > from ? from + (to - from) * Math.sin(k * Math.PI / 2) : to + (from - to) * Math.cos(k * Math.PI / 2));
+  // Where a ramp is right now. Worked out from our own clock: a gain's .value isn't reliable mid-automation.
+  function levelNow(i) { const f = audio.fx[i]; return f ? curveAt(f.from, f.to, Math.min(1, (Date.now() - f.t0) / f.ms)) : getLevel(i); }
+  function hold(i, v) {
+    if (audio.gains && audio.ctx) { try { audio.gains[i].gain.cancelScheduledValues(audio.ctx.currentTime); } catch (e) {} }
+    setLevel(i, v);
+  }
+  // Stops any ramp on i (timer and scheduled gain) and leaves it at the level it had reached.
+  function cancelRamp(i) {
+    const v = levelNow(i);
+    clearInterval(audio.timers[i]); clearTimeout(audio.timers[i]); audio.timers[i] = null; audio.fx[i] = null;
+    hold(i, v);
+    return v;
+  }
   function ramp(i, to, ms, done) {
-    clearInterval(audio.timers[i]);
-    const from = getLevel(i), t0 = Date.now();
-    if (ms <= 0 || from === to) { setLevel(i, to); if (done) done(); return; }
+    const from = cancelRamp(i);
+    if (!(ms > 0) || from === to) { setLevel(i, to); if (done) done(); return; }
+    const fin = () => { audio.timers[i] = null; audio.fx[i] = null; hold(i, to); if (done) done(); };
+    audio.fx[i] = { from, to, t0: Date.now(), ms };
+    if (audio.gains && audio.ctx && audio.ctx.state === 'running') {
+      try {
+        const n = 33, c = new Float32Array(n); for (let j = 0; j < n; j++) c[j] = curveAt(from, to, j / (n - 1));
+        audio.gains[i].gain.setValueCurveAtTime(c, audio.ctx.currentTime, ms / 1000);
+        audio.timers[i] = setTimeout(fin, ms + 40);
+        return;
+      } catch (e) { hold(i, from); }
+    }
+    const t0 = Date.now();
     audio.timers[i] = setInterval(() => {
       const k = Math.min(1, (Date.now() - t0) / ms);
-      setLevel(i, from + (to - from) * k);
-      if (k >= 1) { clearInterval(audio.timers[i]); audio.timers[i] = null; if (done) done(); }
+      setLevel(i, curveAt(from, to, k));
+      if (k >= 1) { clearInterval(audio.timers[i]); fin(); }
     }, 40);
   }
-  // song = { id, url } or null (silence). Same id as what's playing: keep playing.
+  // Skip the quiet intro: the song's own `start` seconds, else a little way in. Only once the length is known.
+  function seekIn(a, song) {
+    const go = () => {
+      if (a._rcId !== song.id) return;
+      const d = a.duration, t = typeof song.start === 'number' ? song.start : (isFinite(d) ? Math.min(12, d * 0.12) : 0);
+      if (t > 0 && isFinite(d) && t < d - 5) { try { a.currentTime = t; } catch (e) {} }
+    };
+    a.addEventListener('loadedmetadata', go, { once: true });   // always after the src change, never on stale metadata
+  }
+  // song = { id, url, start? } or null (silence). Same id as what's playing: keep playing.
   function setSong(song, fast) {
     audio.want = song;
     if (!audio.unlocked || !audio.els.length) return;
     const id = song ? song.id : null;
     if (id === audio.curId) return;
-    const ms = fast ? 250 : FADE_MS, old = audio.active;
+    const now = Date.now(), ms = fast || now < audio.busyUntil ? FADE_FAST : FADE_MS, old = audio.active;
     if (old >= 0) { const a = audio.els[old]; ramp(old, 0, ms, () => { try { a.pause(); } catch (e) {} }); }
-    audio.curId = id; audio.active = -1;
+    audio.curId = id; audio.active = -1; audio.busyUntil = now + ms;
     if (!song) return;
     const n = old === 0 ? 1 : 0, a = audio.els[n];
-    clearInterval(audio.timers[n]);
+    cancelRamp(n);
     try {
-      a.pause(); a.loop = true; a.src = song.url; setLevel(n, 0);
+      a.pause(); setLevel(n, 0); a.loop = true; a._rcId = song.id; a.src = song.url;
+      seekIn(a, song);
       const p = a.play(); if (p && p.catch) p.catch(() => {});
       ramp(n, 1, ms); audio.active = n;
     } catch (e) { audio.curId = null; }
   }
   function stopAudio() {
-    audio.want = null; audio.curId = null; audio.active = -1;
-    audio.els.forEach((a, i) => ramp(i, 0, 200, () => { try { a.pause(); } catch (e) {} }));
+    audio.want = null; audio.curId = null; audio.active = -1; audio.busyUntil = 0;
+    audio.els.forEach((a, i) => { a._rcId = null; ramp(i, 0, 200, () => { try { a.pause(); } catch (e) {} }); });
   }
   function pauseAudio(on) {
+    // Going to the background: cut a song that was still fading out (timers are throttled there).
+    if (on) audio.els.forEach((x, i) => { if (i !== audio.active) { ramp(i, 0, 0); try { x.pause(); } catch (e) {} } });
+    else if (audio.ctx && audio.ctx.state !== 'running') { try { const p = audio.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
     const a = audio.els[audio.active]; if (!a) return;
     try { if (on) a.pause(); else { const p = a.play(); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
   }
@@ -601,17 +642,25 @@
     countUp(el('rc-stage').children[i]);
     playFor(key);
   }
+  // The song a card plays: its own, else the one carried over from the nearest earlier card (never across the opener).
+  function songAt(i) {
+    for (; i >= 0 && S.cards[i] !== 'intro'; i--) { const s = S.songs[S.cards[i]]; if (s) return s; }
+    return null;
+  }
   function playFor(key) {
-    const s = S.songs[key], box = el('rc-song');
-    if (!s) { box.innerHTML = ''; return setSong(null); }
+    const own = S.songs[key], s = own || songAt(S.idx), box = el('rc-song');
     const paint = note => { box.innerHTML = `<span class="rc-eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="rc-song-t"><b>${h(s.title)}</b>${s.artist ? ` · ${h(s.artist)}` : ''}${note ? `<small>${h(note)}</small>` : ''}</span>`; };
-    paint('');
-    if (urlCache[s.path]) return setSong({ id: s.path, url: urlCache[s.path] });
-    if (audio.curId !== s.path) setSong(null);
+    if (own) paint(''); else box.innerHTML = '';
+    if (!s) return setSong(null);
+    const song = url => ({ id: s.path, url, start: s.start });
+    if (urlCache[s.path]) return setSong(song(urlCache[s.path]));
+    // Not downloaded yet: whatever is playing keeps playing, and the crossfade happens when this one is ready.
     const tok = S.token, at = S.idx;
     loadSong(s.path).then(url => {
       if (!S || S.token !== tok || S.idx !== at) return;
-      if (url) setSong({ id: s.path, url }); else paint(musicIssue || (hasSb() ? "Couldn't load this song." : 'Music needs a connection.'));
+      if (url) return setSong(song(url));
+      setSong(null);
+      if (own) paint(musicIssue || (hasSb() ? "Couldn't load this song." : 'Music needs a connection.'));
     });
   }
 
