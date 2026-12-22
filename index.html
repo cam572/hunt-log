@@ -174,6 +174,13 @@
   .chiprow button { border-radius: 999px; padding: 8px 14px; font-size: 14px; }
   .chiprow button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
   .species .tot { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .species.sexed { flex-direction: column; align-items: stretch; gap: 8px; }
+  .species .sexrow { display: flex; justify-content: space-between; gap: 8px; }
+  .species .sexrow .stepper { flex: 1; justify-content: space-between; background: var(--panel2); border-radius: 12px; padding: 4px 4px 4px 10px; }
+  .species .sexrow .lab { font: 500 12px/1 var(--head); letter-spacing: 1px; text-transform: uppercase; color: var(--sand); margin-right: auto; }
+  .species .sexrow .stepper button { width: 36px; height: 36px; }
+  .species .sexrow .stepper .n { width: 26px; }
+  .sexnote { color: var(--muted); font-size: 12px; }
   nav button { font-size: 14px; }
 </style>
 <link rel="stylesheet" href="css/homemap.css">
@@ -371,6 +378,8 @@ const HUNTERS = [
   { name: 'Tanner', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
 ];
 const SHOOTERS = ['Group', ...HUNTERS.map(h => h.name)];
+// Geese look alike, so they keep a single counter; every duck is logged as drakes and hens.
+const noSex = name => /goose|speckle|\bsnows?\b|canada|\bross/i.test(name);
 const HL = window.HL = {
   hooks: {},
   on(ev, fn) { (this.hooks[ev] ||= []).push(fn); },
@@ -388,6 +397,18 @@ const HL = window.HL = {
     return same ? sh : { Group: { ...h.species } };
   },
   crewOf(h) { return (h.x && h.x.crew) || []; },
+  // Drakes and hens per species on a hunt: { species: { d, h, u } } where u = birds nobody split (older hunts, geese).
+  sexOf(h) {
+    const out = {}, sx = (h.x && h.x.sex) || {}, ok = h.x && HL.shotsOf(h) === h.x.shots;
+    for (const [s, n] of Object.entries(h.species || {})) {
+      let d = 0, hn = 0;
+      if (ok) for (const o of Object.values(sx)) { const v = o && o[s]; if (Array.isArray(v)) { d += v[0] || 0; hn += v[1] || 0; } }
+      if (d + hn > n) { d = 0; hn = 0; }
+      out[s] = { d, h: hn, u: n - d - hn };
+    }
+    return out;
+  },
+  sexText(v) { return v && (v.d || v.h) ? [v.d ? `${v.d} drake${v.d === 1 ? '' : 's'}` : '', v.h ? `${v.h} hen${v.h === 1 ? '' : 's'}` : '', v.u ? `${v.u} not split` : ''].filter(Boolean).join(' · ') : ''; },
   meta(key) { return state.meta[key]; },
   setMeta(key, value) {
     state.meta[key] = value;
@@ -407,6 +428,7 @@ let state = load();
 let draftShots = {};   // shooter -> { species -> count } for the form
 let shooter = 'Group'; // whose birds the steppers are adding to
 let draftCrew = [];    // who went
+let draftSex = {};     // shooter -> { species -> [drakes, hens] }; the rest of that shooter's count is not split
 const totals = () => { const t = {}; for (const o of Object.values(draftShots)) for (const [s, n] of Object.entries(o)) t[s] = (t[s] || 0) + n; return t; };
 let editingId = null;
 
@@ -802,30 +824,42 @@ $('f-crew').addEventListener('click', e => {
 function renderSpecies() {
   const mine = draftShots[shooter] ||= {}, all = totals();
   renderChips();
-  $('species-list').innerHTML = allSpecies().map(s => {
-    const n = mine[s] || 0, t = all[s] || 0;
-    return `<div class="species ${t ? 'has' : ''}"><span>${esc(s)}${t !== n ? `<span class="tot">${t} total</span>` : ''}</span>
-      <span class="stepper">
-        <button type="button" data-sp="${esc(s)}" data-d="-1" aria-label="Remove one ${esc(s)}">−</button>
+  const sx = draftSex[shooter] ||= {};
+  const step = (sp, n, sex, lab) => `<span class="stepper">${lab ? `<span class="lab">${lab}</span>` : ''}
+        <button type="button" data-sp="${esc(sp)}" data-sex="${sex}" data-d="-1" aria-label="Remove one ${esc(sp)} ${lab || ''}">−</button>
         <span class="n">${n}</span>
-        <button type="button" data-sp="${esc(s)}" data-d="1" aria-label="Add one ${esc(s)}">+</button>
-      </span></div>`;
+        <button type="button" data-sp="${esc(sp)}" data-sex="${sex}" data-d="1" aria-label="Add one ${esc(sp)} ${lab || ''}">+</button>
+      </span>`;
+  $('species-list').innerHTML = allSpecies().map(s => {
+    const n = mine[s] || 0, t = all[s] || 0, tot = t !== n ? `<span class="tot">${t} total</span>` : '';
+    if (noSex(s)) return `<div class="species ${t ? 'has' : ''}"><span>${esc(s)}${tot}</span>${step(s, n, '', '')}</div>`;
+    const [d, h] = sx[s] || [0, 0], u = n - d - h;
+    return `<div class="species sexed ${t ? 'has' : ''}"><span>${esc(s)}${n ? `<span class="tot">${n}</span>` : ''}${tot}${u > 0 ? `<span class="sexnote"> · ${u} not split yet: tap + on Drake or Hen to sort</span>` : ''}</span>
+      <span class="sexrow">${step(s, d, 'd', 'Drake')}${step(s, h, 'h', 'Hen')}</span></div>`;
   }).join('');
   $('f-total').textContent = sum(all);
 }
 $('species-list').addEventListener('click', e => {
   const b = e.target.closest('button[data-sp]'); if (!b) return;
   const mine = draftShots[shooter] ||= {};
-  const s = b.dataset.sp, n = Math.max(0, (mine[s] || 0) + Number(b.dataset.d));
-  if (n) mine[s] = n; else delete mine[s];
+  const s = b.dataset.sp, dir = Number(b.dataset.d), sex = b.dataset.sex;
+  let n = mine[s] || 0;
+  if (!sex) n = Math.max(0, n + dir);
+  else {
+    const sx = draftSex[shooter] ||= {}, v = sx[s] ||= [0, 0], i = sex === 'd' ? 0 : 1, unsplit = n - v[0] - v[1];
+    if (dir > 0) { if (unsplit > 0) v[i]++; else { v[i]++; n++; } }   // sorts an unsplit bird first, else adds a new one
+    else if (v[i] > 0) { v[i]--; n--; }
+    if (!v[0] && !v[1]) delete sx[s];
+  }
+  if (n) mine[s] = n; else { delete mine[s]; if (draftSex[shooter]) delete draftSex[shooter][s]; }
   renderSpecies();
 });
 function addSpecies() {
   const name = $('new-species').value.trim(); if (!name) return;
   const existing = allSpecies().find(s => s.toLowerCase() === name.toLowerCase());
   if (!existing) { state.extraSpecies.push(name); save(); }
-  const mine = draftShots[shooter] ||= {};
-  mine[existing || name] = (mine[existing || name] || 0) + 1;
+  const sp = existing || name, mine = draftShots[shooter] ||= {};
+  if (noSex(sp)) mine[sp] = (mine[sp] || 0) + 1; else toast('Added. Set its drakes and hens.');
   $('new-species').value = '';
   renderSpecies();
 }
@@ -834,7 +868,7 @@ $('new-species').addEventListener('keydown', e => { if (e.key === 'Enter') { e.p
 $('new-spot-btn').addEventListener('click', () => openSpotPicker(null, spot => renderSpotSelect(spot.id)));
 
 function openForm(spotId) {
-  editingId = null; draftShots = {}; shooter = 'Group'; draftCrew = [...(state.lastCrew || [])];
+  editingId = null; draftShots = {}; draftSex = {}; shooter = 'Group'; draftCrew = [...(state.lastCrew || [])];
   draftPhotos = []; draftRemoved = []; renderDraftPhotos();
   $('hunt-form').reset(); $('f-date').value = today(); $('f-spot').required = true;
   $('form-title').textContent = 'Log a hunt'; $('save-btn').textContent = 'Save hunt';
@@ -859,7 +893,9 @@ $('hunt-form').addEventListener('submit', async e => {
     photos: draftPhotos.map(p => p.id),
     by: old ? old.by : state.name || undefined,
     x: { ...(old && old.x), crew: [...draftCrew],
-      shots: Object.fromEntries(Object.entries(draftShots).filter(([, o]) => sum(o) > 0).map(([k, o]) => [k, { ...o }])) },
+      shots: Object.fromEntries(Object.entries(draftShots).filter(([, o]) => sum(o) > 0).map(([k, o]) => [k, { ...o }])),
+      sex: Object.fromEntries(Object.entries(draftSex).map(([k, o]) => [k, Object.fromEntries(Object.entries(o)
+        .filter(([sp, v]) => (v[0] || v[1]) && draftShots[k] && draftShots[k][sp]))]).filter(([, o]) => Object.keys(o).length)) },
   };
   const speciesBefore = new Set(state.hunts.filter(h => h.id !== hunt.id).flatMap(h => Object.keys(h.species)));
   HL.emit('formCollect', hunt, old || null);
@@ -883,6 +919,7 @@ function editHunt(id) {
   const h = state.hunts.find(x => x.id === id); if (!h) return;
   editingId = id; shooter = 'Group'; draftCrew = [...HL.crewOf(h)];
   draftShots = JSON.parse(JSON.stringify(HL.shotsOf(h)));
+  draftSex = h.x && HL.shotsOf(h) === h.x.shots ? JSON.parse(JSON.stringify(h.x.sex || {})) : {};
   draftPhotos = (h.photos || []).map(id => ({ id })); draftRemoved = []; renderDraftPhotos();
   $('f-date').value = h.date; renderSpotSelect(h.spotId || '');
   $('f-spot').required = !!h.spotId || !h.location;
@@ -947,12 +984,14 @@ function renderDetail() {
   if (!h) { detailId = null; if (!$('view-detail').classList.contains('hidden')) show('hunts'); return; }
   const spot = state.spots.find(s => s.id === h.spotId);
   const sp = Object.entries(h.species).sort((a, b) => b[1] - a[1]), max = sp.length ? sp[0][1] : 1;
+  const sexes = HL.sexOf(h), split = sp.map(([s]) => [s, HL.sexText(sexes[s])]).filter(([, t]) => t);
   $('detail-body').innerHTML = `
     <div class="d-head"><div><div class="loc">${esc(h.location || 'Unknown spot')}</div>
       <div class="d-meta">${fmtDate(h.date)}${HL.crewOf(h).length ? ' · ' + HL.crewOf(h).map(esc).join(', ') : ''}${h.hunters ? ` · ${h.hunters} gun${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
       <div class="count">${sum(h.species)} 🦆</div></div>
     <h2>Birds</h2>
     ${sp.length ? sp.map(([s, n]) => `<div class="bar-row"><span>${esc(s)}</span><span class="track"><span class="fill" style="width:${(n / max * 100).toFixed(1)}%"></span></span><span class="num">${n}</span></div>`).join('') : '<div class="d-meta">No birds logged.</div>'}
+    ${split.length ? `<div class="d-meta" style="margin-top:8px">${split.map(([s, t]) => `${esc(s)}: ${t}`).join('<br>')}</div>` : ''}
     <h2>Notes</h2>
     ${h.notes ? `<div class="d-notes">${esc(h.notes)}</div>` : '<div class="d-meta">No notes for this hunt.</div>'}`;
   $('detail-photos').innerHTML = (h.photos || []).length
@@ -1034,11 +1073,12 @@ $('export-json').addEventListener('click', async () => {
 });
 $('export-csv').addEventListener('click', () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['Date', 'Location', 'Latitude', 'Longitude', 'Hunters', 'Species', 'Count', 'Notes']];
+  const rows = [['Date', 'Location', 'Latitude', 'Longitude', 'Hunters', 'Species', 'Count', 'Drakes', 'Hens', 'Notes']];
   [...state.hunts].sort((a, b) => a.date.localeCompare(b.date)).forEach(h => {
     const sp = state.spots.find(s => s.id === h.spotId) || {};
-    const e = Object.entries(h.species);
-    (e.length ? e : [['', 0]]).forEach(([s, n]) => rows.push([h.date, h.location, sp.lat ?? '', sp.lng ?? '', h.hunters ?? '', s, n, h.notes]));
+    const e = Object.entries(h.species), sx = HL.sexOf(h);
+    (e.length ? e : [['', 0]]).forEach(([s, n]) => { const v = sx[s] || {}; const known = v.d || v.h;
+      rows.push([h.date, h.location, sp.lat ?? '', sp.lng ?? '', h.hunters ?? '', s, n, known ? v.d : '', known ? v.h : '', h.notes]); });
   });
   download(`hunt-log-${today()}.csv`, rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
 });

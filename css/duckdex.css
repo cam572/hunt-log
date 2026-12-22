@@ -111,3 +111,13 @@
 .dx-shot-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; margin-top: auto; font-size: 12px; }
 .dx-shot-btns button { padding: 6px 9px; font-size: 12px; }
 .dx-shot .dx-tag { margin: 0 8px 8px; }
+
+/* drakes and hens */
+.dx-sex { display: flex; gap: 4px; padding: 0 6px 7px; }
+.dx-sex i { flex: 1; font: 500 9px/1 var(--head, sans-serif); font-style: normal; letter-spacing: .5px; text-transform: uppercase; text-align: center;
+  padding: 4px 2px; border-radius: 6px; border: 1px dashed var(--line); color: var(--muted); white-space: nowrap; }
+.dx-sex i.on { border: 1px solid var(--accent); color: var(--accent-ink); background: var(--accent); font-weight: 700; }
+.dx-sexline { display: flex; gap: 16px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.dx-sexline b { color: var(--text); font: 700 16px/1 var(--head, sans-serif); }
+.dx-sextiles { margin-top: 8px; }
+.dx-tile-off { opacity: .55; border-style: dashed; }

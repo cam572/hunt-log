@@ -141,10 +141,15 @@
     const inSeason = new Set(seasonHunts().map(h => h.id)), by = {};
     for (const h of [...allHunts()].sort(byDateAsc)) {
       for (const [c, k] of Object.entries(canonCounts(h.species))) {
-        const r = by[c] || (by[c] = { total: 0, season: 0, hunts: 0, first: h });
+        const r = by[c] || (by[c] = { total: 0, season: 0, hunts: 0, first: h, d: 0, h: 0 });
         r.total += k; r.hunts++;
         if (inSeason.has(h.id)) r.season += k;
       }
+      // drakes and hens, where the hunt was logged with the split
+      let sx = {}; try { sx = HL.sexOf(h) || {}; } catch (e) {}
+      const pick = key => canonCounts(Object.fromEntries(Object.entries(sx).filter(([, v]) => v[key] > 0).map(([n, v]) => [n, v[key]])));
+      for (const [c, k] of Object.entries(pick('d'))) if (by[c]) by[c].d += k;
+      for (const [c, k] of Object.entries(pick('h'))) if (by[c]) by[c].h += k;
     }
     return by;
   }
@@ -447,6 +452,7 @@
       <span class="dx-n">×${r.total}</span>
       <span class="dx-pic">${shape(s.body)}<img src="${IMG}${s.slug}.jpg" alt="" loading="lazy">${mine ? `<img data-photo="${E(mine)}" alt="">` : ''}</span>
       <span class="dx-name">${E(s.label)}</span>
+      ${GEESE.includes(s) ? '' : `<span class="dx-sex"><i class="${r.d ? 'on' : ''}">${r.d ? `Drake ×${r.d}` : 'Drake ?'}</i><i class="${r.h ? 'on' : ''}">${r.h ? `Hen ×${r.h}` : 'Hen ?'}</i></span>`}
       ${flip ? `<span class="dx-lockface">${shape(s.body)}<span>???</span></span>` : ''}</button>`;
   }
 
@@ -475,6 +481,7 @@
         <div class="dx-kicker">Duckdex</div>
         <div class="dx-count"><b>${got.length}</b> / ${DUCKS.length} <small>species</small></div>
         <div class="dx-bar"><span style="width:${(got.length / DUCKS.length * 100).toFixed(1)}%"></span></div>
+        <div class="dx-sexline"><span><b>${DUCKS.filter(s => st[s.name] && st[s.name].d).length}</b> / ${DUCKS.length} drakes</span><span><b>${DUCKS.filter(s => st[s.name] && st[s.name].h).length}</b> / ${DUCKS.length} hens</span></div>
         <div class="dx-sub">${y === 'all' ? 'Every Texas duck, all time' : `${inSeason} taken in the season you are viewing`} · tap a card for its page</div>
       </div>
       ${reviewBlock(photos)}
@@ -506,6 +513,10 @@
         ${y === 'all' ? '' : `<div class="tile"><div class="v">${r.season}</div><div class="k">${E(seasonName)}</div></div>`}
         <div class="tile"><div class="v">${r.hunts}</div><div class="k">${r.hunts === 1 ? 'Hunt' : 'Hunts'}</div></div>
       </div>
+      ${GEESE.includes(s) ? '' : `<div class="tiles dx-tiles dx-sextiles">
+        <div class="tile${r.d ? '' : ' dx-tile-off'}"><div class="v">${r.d || '?'}</div><div class="k">${r.d ? (r.d === 1 ? 'Drake' : 'Drakes') : 'Drake not taken yet'}</div></div>
+        <div class="tile${r.h ? '' : ' dx-tile-off'}"><div class="v">${r.h || '?'}</div><div class="k">${r.h ? (r.h === 1 ? 'Hen' : 'Hens') : 'Hen not taken yet'}</div></div>
+      </div>${r.total > r.d + r.h ? `<div class="dx-dim" style="margin-top:6px">${r.total - r.d - r.h} logged before drakes and hens were split. Edit those hunts to sort them.</div>` : ''}`}
       <h2>First taken</h2>
       <div class="dx-first">
         <div class="dx-first-date">${E(fmt(h.date))}</div>
