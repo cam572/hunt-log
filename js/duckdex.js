@@ -11,7 +11,7 @@
 
   // ---------- species ----------
   const IMG = 'img/duckdex/';
-  // body: which silhouette to draw. credit: author and licence of the reference photo (see img/duckdex/CREDITS.md).
+  // body: which silhouette to draw. credit: unused since the cards moved to illustrations (img/duckdex/<slug>-drake.webp, -hen.webp).
   const S = (name, slug, body, group, sci, credit, aliases, label) => ({ name, slug, body, group, sci, credit, aliases, label: label || name });
   const DUCKS = [
     S('Mallard', 'mallard', 'dabbler', 'Dabbler', 'Anas platyrhynchos', 'Richard Bartz · CC BY-SA 2.5',
@@ -220,8 +220,7 @@
   function cardPhoto(c, gallery) {
     const pick = cardChoice(c);
     if (pick === 'ref') return null;
-    if (pick && gallery.some(p => p.id === pick)) return pick;
-    return gallery.length ? gallery[0].id : null;
+    return pick && gallery.some(p => p.id === pick) ? pick : null;   // default: the illustration
   }
   function setCardPhoto(c, id) {
     const cur = meta('duckdexPhoto');
@@ -439,21 +438,24 @@
   let reviewOpen = false, reviewLimit = 8;
   const visible = () => { const v = el('view-duckdex'); return !!v && !v.classList.contains('hidden'); };
 
+  // Illustration for a species: drake or hen for ducks, one image for geese.
+  const art = (s, sex) => IMG + s.slug + (s.body === 'goose' ? '' : '-' + (sex === 'h' ? 'hen' : 'drake')) + '.webp';
+  const ghost = s => `<img class="dx-art dx-ghost" src="${art(s, 'd')}" alt="" loading="lazy">`;
   function card(s, i, st, photos, flip) {
     const r = st[s.name];
     if (!r) {
       return `<button type="button" class="dx-card dx-off" data-dx-locked="1" aria-label="Species ${i == null ? '' : '#' + (i + 1) + ' '}not taken yet">
         ${i == null ? '' : `<span class="dx-no">#${String(i + 1).padStart(2, '0')}</span>`}
-        <span class="dx-pic">${shape(s.body)}</span><span class="dx-name">???</span></button>`;
+        <span class="dx-pic">${ghost(s)}</span><span class="dx-name">???</span></button>`;
     }
     const mine = cardPhoto(s.name, galleryOf(s.name, photos));
     return `<button type="button" class="dx-card dx-on${flip ? ' dx-flip' : ''}" data-dx-open="${E(s.name)}"${flip ? ` style="--dx-d:${flip - 1}"` : ''}>
       ${i == null ? '' : `<span class="dx-no">#${String(i + 1).padStart(2, '0')}</span>`}
       <span class="dx-n">×${r.total}</span>
-      <span class="dx-pic">${shape(s.body)}<img src="${IMG}${s.slug}.jpg" alt="" loading="lazy">${mine ? `<img data-photo="${E(mine)}" alt="">` : ''}</span>
+      <span class="dx-pic dx-lit"><img class="dx-art" src="${art(s, r.h && r.h === r.total ? 'h' : 'd')}" alt="" loading="lazy">${mine ? `<img data-photo="${E(mine)}" alt="">` : ''}</span>
       <span class="dx-name">${E(s.label)}</span>
       ${GEESE.includes(s) ? '' : `<span class="dx-sex"><i class="${r.d ? 'on' : ''}">${r.d ? `Drake ×${r.d}` : 'Drake ?'}</i><i class="${r.h ? 'on' : ''}">${r.h ? `Hen ×${r.h}` : 'Hen ?'}</i></span>`}
-      ${flip ? `<span class="dx-lockface">${shape(s.body)}<span>???</span></span>` : ''}</button>`;
+      ${flip ? `<span class="dx-lockface">${ghost(s)}<span>???</span></span>` : ''}</button>`;
   }
 
   function reviewBlock(photos) {
@@ -489,7 +491,7 @@
       <div class="dx-grid">${DUCKS.map((s, i) => card(s, i, st, photos, flipOf(s))).join('')}</div>
       <h2>Geese <span class="dx-h2n">${gotGeese.length} / ${GEESE.length}</span></h2>
       <div class="dx-grid">${GEESE.map(s => card(s, null, st, photos, flipOf(s))).join('')}</div>
-      <div class="dx-credits">Reference photos are from Wikimedia Commons under free licences. <a href="${IMG}CREDITS.md" target="_blank" rel="noopener">Photo credits</a></div>
+      <div class="dx-credits">Bird art is AI-generated illustration, not photos. Check field marks in a real guide before using it for ID.</div>
     </div>`;
   }
 
@@ -504,8 +506,14 @@
     const shotBy = who.length ? `Shot by ${list(who)}` : crew.length ? `Shot by the group (${list(crew)})` : 'Shot by the group';
     return `<div class="dx dx-page">
       <div class="formhead"><button type="button" data-dx-act="back">← Duckdex</button></div>
-      <div class="dx-hero">${shape(s.body)}<img src="${IMG}${s.slug}.jpg" alt="${E(s.name)}">${mine ? `<img data-photo="${E(mine)}" alt="${E(s.name)}">` : ''}</div>
-      <div class="dx-credit">${mine ? 'Our photo' : `Reference photo: ${E(s.credit)}, via Wikimedia Commons`}</div>
+      ${(() => {
+        if (s.body === 'goose') return `<div class="dx-hero dx-lit"><img class="dx-art" src="${art(s)}" alt="${E(s.name)}"></div>`;
+        const unsplit = r.total > r.d + r.h;   // older hunts logged before drakes and hens were split
+        const pane = (sex, n, word) => { const got = n > 0 || unsplit;
+          return `<figure class="dx-duo-p${got ? ' dx-lit' : ' dx-dark'}"><img class="dx-art${got ? '' : ' dx-ghost'}" src="${art(s, sex)}" alt="${E(s.name)} ${word}">
+            <figcaption><b>${word}</b>${n ? ` ×${n}` : got ? '' : ' · not taken yet'}</figcaption></figure>`; };
+        return `<div class="dx-duo">${pane('d', r.d, 'Drake')}${pane('h', r.h, 'Hen')}</div>`;
+      })()}
       <div class="dx-title">${E(s.label)}</div>
       <div class="dx-sci">${s.label !== s.name ? E(s.name) + ' · ' : ''}<i>${E(s.sci)}</i> · ${E(s.group)}</div>
       <div class="tiles dx-tiles">
@@ -534,8 +542,7 @@
             <button type="button" data-dx-retag="${E(p.id)}">Retag</button></div>
           ${edits[p.id] ? savedRow(p, { thumb: false, where: '' }) : ''}
         </figure>`; }).join('')}</div>
-        ${mine ? `<button type="button" class="dx-wide" data-dx-card="ref">Use the reference photo on the card instead</button>`
-          : pick === 'ref' ? `<button type="button" class="dx-wide" data-dx-card="">Use our newest photo on the card</button>` : ''}`
+        ${mine ? `<button type="button" class="dx-wide" data-dx-card="ref">Use the illustration on the card instead</button>` : ''}`
         : `<div class="empty">No tagged photos of this bird yet. Tag them when you log a hunt, or under “need a species tag” on the Duckdex.</div>`}
     </div>`;
   }
@@ -602,7 +609,7 @@
   });
 
   HL.duckdex = {
-    species: ALL.map(s => ({ name: s.name, label: s.label, group: s.group, goose: s.body === 'goose', image: IMG + s.slug + '.jpg' })),
+    species: ALL.map(s => ({ name: s.name, label: s.label, group: s.group, goose: s.body === 'goose', image: art(s, 'd') })),
     canon,
     isDuck: name => { const s = BY_NAME[canon(name)]; return !!s && s.body !== 'goose'; },
     firstTaken,
