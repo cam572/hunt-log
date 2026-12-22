@@ -192,13 +192,13 @@
   .sexnote { color: var(--muted); font-size: 12px; }
   nav button { font-size: 14px; }
 </style>
-<link rel="stylesheet" href="css/homemap.css?v=12212219">
-<link rel="stylesheet" href="css/leaderboard.css?v=12212219">
-<link rel="stylesheet" href="css/conditions.css?v=12212219">
-<link rel="stylesheet" href="css/trophies.css?v=12212219">
-<link rel="stylesheet" href="css/duckdex.css?v=12212219">
-<link rel="stylesheet" href="css/wrapped.css?v=12212219">
-<link rel="stylesheet" href="css/memories.css?v=12212219">
+<link rel="stylesheet" href="css/homemap.css?v=1221222244">
+<link rel="stylesheet" href="css/leaderboard.css?v=1221222244">
+<link rel="stylesheet" href="css/conditions.css?v=1221222244">
+<link rel="stylesheet" href="css/trophies.css?v=1221222244">
+<link rel="stylesheet" href="css/duckdex.css?v=1221222244">
+<link rel="stylesheet" href="css/wrapped.css?v=1221222244">
+<link rel="stylesheet" href="css/memories.css?v=1221222244">
 </head>
 <body>
 <header>
@@ -389,6 +389,7 @@
    ?demo=1 runs on local sample data and never touches the shared database: test there.
    ===================================================================================== */
 const DEMO = /[?&]demo=1/.test(location.search);
+const APP_VERSION = '1221222244';   // stamped by stamp.sh on every publish, together with version.json
 const HUNTERS = [
   // Cam moved to Austin for 2026–27; through the 2025–26 season everyone drove from Tyler (js/miles.js reads `past`).
   { name: 'Cammy', home: 'Austin', lat: 30.2672, lng: -97.7431, past: [{ through: 2025, home: 'Tyler', lat: 32.3513, lng: -95.3011 }] },
@@ -1094,6 +1095,26 @@ function renderStats() {
     locs.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${v.hunts}</td><td>${v.birds}</td><td>${(v.birds / v.hunts).toFixed(1)}</td></tr>`).join('') + '</table>'
     : '<div class="empty">Nothing yet.</div>';
 }
+// ---------- pick up a new version without waiting on the phone's saved copy ----------
+// version.json is fetched fresh; if it names a newer build, reload at a new address so the saved page is skipped.
+async function checkUpdate() {
+  if (DEMO || navigator.onLine === false || APP_VERSION === '0') return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const v = String((await r.json()).v || '');
+    if (!v || v === APP_VERSION) return;
+    const open = id => !$(id).classList.contains('hidden');
+    if (open('view-log') || open('spot-modal') || document.documentElement.classList.contains('rc-lock') || document.querySelector('.trp-ov')) return;   // mid-task: next check
+    const [tv, tt] = (sessionStorage.getItem('hl.upd') || '|0').split('|');
+    if (tv === v && Date.now() - Number(tt) < 120000) return;   // just tried this build and still got the old page
+    sessionStorage.setItem('hl.upd', v + '|' + Date.now());
+    location.replace(location.pathname + '?' + (state.key ? 'k=' + state.key + '&' : '') + 'u=' + v);
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+window.addEventListener('pageshow', checkUpdate);
+setInterval(checkUpdate, 180000);
+
 function renderAll() {
   applyReset(); askWho();
   renderSeasons(); renderHunts(); renderStats(); renderSpotSelect();
@@ -1158,15 +1179,15 @@ $('import-file').addEventListener('change', async e => {
 });
 
 </script>
-<script src="js/demo.js?v=12212219"></script>
-<script src="js/homemap.js?v=12212219"></script>
-<script src="js/miles.js?v=12212219"></script>
-<script src="js/leaderboard.js?v=12212219"></script>
-<script src="js/conditions.js?v=12212219"></script>
-<script src="js/trophies.js?v=12212219"></script>
-<script src="js/duckdex.js?v=12212219"></script>
-<script src="js/wrapped.js?v=12212219"></script>
-<script src="js/memories.js?v=12212219"></script>
+<script src="js/demo.js?v=1221222244"></script>
+<script src="js/homemap.js?v=1221222244"></script>
+<script src="js/miles.js?v=1221222244"></script>
+<script src="js/leaderboard.js?v=1221222244"></script>
+<script src="js/conditions.js?v=1221222244"></script>
+<script src="js/trophies.js?v=1221222244"></script>
+<script src="js/duckdex.js?v=1221222244"></script>
+<script src="js/wrapped.js?v=1221222244"></script>
+<script src="js/memories.js?v=1221222244"></script>
 <script>
 if (HL.homeMap) HL.homeMap.init();
 renderAll(); renderInvite(); boot();
