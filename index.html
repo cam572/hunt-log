@@ -373,7 +373,8 @@
    ===================================================================================== */
 const DEMO = /[?&]demo=1/.test(location.search);
 const HUNTERS = [
-  { name: 'Cam', home: 'Austin', lat: 30.2672, lng: -97.7431 },
+  // Cam moved to Austin for 2026–27; through the 2025–26 season everyone drove from Tyler (js/miles.js reads `past`).
+  { name: 'Cam', home: 'Austin', lat: 30.2672, lng: -97.7431, past: [{ through: 2025, home: 'Tyler', lat: 32.3513, lng: -95.3011 }] },
   { name: 'Lyno', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
   { name: 'Tanner', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
 ];
