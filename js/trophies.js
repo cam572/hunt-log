@@ -448,7 +448,7 @@
         const name = speciesUnlocked().slice(-1)[0] || 'Pintail', ft = firstTaken(name);
         enqueue('species', 'preview:' + Date.now(), { name, hunt: ft ? ft.hunt : h, by: ft ? ft.by : 'Group', count: speciesUnlocked().length || 1 });
       } else {
-        enqueue('band', 'preview:' + Date.now(), { band: real ? real.band : { species: 'Mallard', by: 'Jaren', number: '2187-44519', photo: null }, hunt: h });
+        enqueue('band', 'preview:' + Date.now(), { band: real ? real.band : { species: 'Mallard', by: 'Lyno', number: '2187-44519', photo: null }, hunt: h });
       }
       kick(0);
     },

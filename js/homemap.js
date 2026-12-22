@@ -105,8 +105,10 @@
     [['hmGeo', 'hm-geo', 1], ['hmFx1', 'hm-fx hm-fx1', 2], ['hmFx2', 'hm-fx hm-fx2', 3], ['hmFx3', 'hm-fx hm-fx3', 4], ['hmLabels', 'hm-labels', 5]]
       .forEach(([name, cls, z]) => { const p = map.createPane(name, styl); p.className += ' ' + cls; p.style.zIndex = z; p.style.pointerEvents = 'none'; });
 
+    // City names get their own pane above the pins so a pin can never cover one; it fades with the stylized map.
+    const cp = map.createPane('hmCities'); cp.classList.add('hm-styl'); cp.style.zIndex = 640; cp.style.pointerEvents = 'none';
     cityMarkers = CITIES.map(([name, lat, lng, side]) => L.marker([lat, lng], {
-      pane: 'hmLabels', interactive: false, keyboard: false,
+      pane: 'hmCities', hmSide: side, interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'hm-city hm-city-' + side, html: `<i></i><span>${esc(name)}</span>`, iconSize: [0, 0] }),
     }).addTo(map));
 
@@ -301,15 +303,19 @@
       r.dx = finite(dx) ? dx : 0; r.dy = finite(dy) ? dy : 0;
       paint(r);
     });
-    // A city name half hidden under a pin reads worse than no name: fade out any label a pin sits on.
+    // City names sit above the pins and move to whichever side of their dot is clear of them.
     cityMarkers.forEach(m => {
       const el = m.getElement(), sp = el && el.querySelector('span'); if (!sp) return;
-      const c = map.project(m.getLatLng(), z), w = sp.offsetWidth || 60, left = el.classList.contains('hm-city-l');
-      const bx0 = left ? c.x - 8 - w : c.x - 4, bx1 = left ? c.x + 4 : c.x + 8 + w, by0 = c.y - 9, by1 = c.y + 9;
-      const hit = list.some((r, i) => { const px = out[i].x, py = out[i].y, rad = r.size / 2 + 2;
-        const nx = Math.max(bx0, Math.min(px, bx1)), ny = Math.max(by0, Math.min(py, by1));
-        return Math.hypot(px - nx, py - ny) < rad; });
-      el.style.transition = 'opacity .3s'; el.style.opacity = hit ? '0' : '';
+      const c = map.project(m.getLatLng(), z), w = (sp.offsetWidth || 60) + 2, home = m.options.hmSide || 'r';
+      const boxes = { r: [c.x + 5, c.y - 9, c.x + 10 + w, c.y + 9], l: [c.x - 10 - w, c.y - 9, c.x - 5, c.y + 9],
+        t: [c.x - w / 2, c.y - 27, c.x + w / 2, c.y - 8], b: [c.x - w / 2, c.y + 8, c.x + w / 2, c.y + 27] };
+      // clearance = how far the label box stays from the nearest pin (negative when it sits on one)
+      const clear = ([x0, y0, x1, y1]) => Math.min(99, ...list.map((r, i) => { const px = out[i].x, py = out[i].y;
+        const nx = Math.max(x0, Math.min(px, x1)), ny = Math.max(y0, Math.min(py, y1));
+        return Math.hypot(px - nx, py - ny) - r.size / 2 - 2; }));
+      const order = [home, ...['r', 'l', 't', 'b'].filter(k => k !== home)];
+      const side = order.find(k => clear(boxes[k]) >= 0) || order.slice().sort((p, q) => clear(boxes[q]) - clear(boxes[p]))[0];
+      ['r', 'l', 't', 'b'].forEach(k => el.classList.toggle('hm-city-' + k, k === side));
     });
   }
 

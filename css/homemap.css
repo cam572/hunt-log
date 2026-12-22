@@ -28,6 +28,9 @@
   letter-spacing: 1.1px; text-transform: uppercase; color: #EDE8DB; text-shadow: 0 0 3px #08090b, 0 0 3px #08090b, 0 1px 2px #08090b; }
 .hm-city-r span { left: 8px; }
 .hm-city-l span { right: 8px; }
+.hm-city-t span { left: 0; top: -26px; transform: translateX(-50%); }
+.hm-city-b span { left: 0; top: 10px; transform: translateX(-50%); }
+.hm-city span { background: rgba(8,9,11,.78); padding: 0 5px; border-radius: 5px; }
 .hm-lake span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); white-space: nowrap;
   font: italic 500 10px/12px Georgia, "Times New Roman", serif; color: #A5C4D4;
   text-shadow: 0 0 3px #08090b, 0 0 3px #08090b; opacity: 0; transition: opacity .3s; }

@@ -374,10 +374,21 @@
 const DEMO = /[?&]demo=1/.test(location.search);
 const HUNTERS = [
   { name: 'Cam', home: 'Austin', lat: 30.2672, lng: -97.7431 },
-  { name: 'Jaren', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
+  { name: 'Lyno', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
   { name: 'Tanner', home: 'Tyler', lat: 32.3513, lng: -95.3011 },
 ];
 const SHOOTERS = ['Group', ...HUNTERS.map(h => h.name)];
+// A hunter who changed names: hunts saved under the old name are read as the new one.
+const RENAMED = { Jaren: 'Lyno' };
+function fixNames(x) {
+  if (!x) return x;
+  const nm = n => RENAMED[n] || n, keys = o => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [nm(k), v]));
+  if (Array.isArray(x.crew)) x.crew = x.crew.map(nm);
+  if (x.shots) x.shots = keys(x.shots);
+  if (x.sex) x.sex = keys(x.sex);
+  if (Array.isArray(x.bands)) x.bands.forEach(b => { if (b) b.by = nm(b.by); });
+  return x;
+}
 // Geese look alike, so they keep a single counter; every duck is logged as drakes and hens.
 const noSex = name => /goose|speckle|\bsnows?\b|canada|\bross/i.test(name);
 const HL = window.HL = {
@@ -438,7 +449,7 @@ function load() {
     pending: { hunts: {}, spots: {}, photoUp: [], photoDel: [] } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.hunts)) { s.hunts.forEach(h => h.x ||= {}); return { ...blank, ...s, pending: { ...blank.pending, ...s.pending } }; }
+    if (s && Array.isArray(s.hunts)) { s.hunts.forEach(h => h.x = fixNames(h.x || {})); if (s.lastCrew) s.lastCrew = s.lastCrew.map(n => RENAMED[n] || n); return { ...blank, ...s, pending: { ...blank.pending, ...s.pending } }; }
   } catch (e) {}
   return blank;
 }
@@ -500,7 +511,7 @@ function ingest(rows) {
   const hunts = [], meta = {};
   for (const r of byId.values()) {
     if (r.id.startsWith('meta:')) meta[r.id.slice(5)] = r.species;
-    else if (!r.id.startsWith('x:') && !r.deleted) { const h = rowHunt(r), x = byId.get('x:' + r.id); h.x = (x && x.species) || {}; hunts.push(h); }
+    else if (!r.id.startsWith('x:') && !r.deleted) { const h = rowHunt(r), x = byId.get('x:' + r.id); h.x = fixNames((x && x.species) || {}); hunts.push(h); }
   }
   state.hunts = hunts; state.meta = meta;
 }
@@ -1090,7 +1101,7 @@ $('import-file').addEventListener('change', async e => {
     if (!Array.isArray(data.hunts)) throw new Error();
     const ids = new Set(state.hunts.map(h => h.id));
     const fresh = data.hunts.filter(h => h && h.id && h.date && h.location && h.species && !ids.has(h.id));
-    fresh.forEach(h => h.x ||= {}); state.hunts.push(...fresh); fresh.forEach(h => markHunt(h));
+    fresh.forEach(h => h.x = fixNames(h.x || {})); state.hunts.push(...fresh); fresh.forEach(h => markHunt(h));
     for (const h of fresh) for (const id of huntPhotoIds(h)) {
       const d = data.photos && data.photos[id];
       if (typeof d === 'string' && d.startsWith('data:image/')) { await putPhoto(id, await (await fetch(d)).blob()); state.pending.photoUp.push(id); }

@@ -19,20 +19,20 @@
     state.spots = spots;
     state.hunts = [
       // last season
-      H('d1', d(y - 1, '11-09'), pal, ['Jaren', 'Tanner'], { Group: { Gadwall: 4, Mallard: 2 } }, 'Opening weekend. Slow till 8.'),
-      H('d2', d(y - 1, '11-23'), pond, ['Cam', 'Jaren', 'Tanner'], { Cam: { 'Wood Duck': 2 }, Jaren: { Mallard: 3 }, Group: { 'Green-winged Teal': 5 } }, 'North wind, woodies at first light.'),
-      H('d3', d(y - 1, '12-14'), fork, ['Jaren', 'Tanner'], { Tanner: { Gadwall: 3, Wigeon: 1 }, Jaren: { Gadwall: 2 } }, ''),
-      H('d4', d(y, '01-04'), pal, ['Jaren', 'Tanner'], { Group: { Gadwall: 6, Shoveler: 2 } }, 'Fog. Birds worked great.'),
+      H('d1', d(y - 1, '11-09'), pal, ['Lyno', 'Tanner'], { Group: { Gadwall: 4, Mallard: 2 } }, 'Opening weekend. Slow till 8.'),
+      H('d2', d(y - 1, '11-23'), pond, ['Cam', 'Lyno', 'Tanner'], { Cam: { 'Wood Duck': 2 }, Lyno: { Mallard: 3 }, Group: { 'Green-winged Teal': 5 } }, 'North wind, woodies at first light.'),
+      H('d3', d(y - 1, '12-14'), fork, ['Lyno', 'Tanner'], { Tanner: { Gadwall: 3, Wigeon: 1 }, Lyno: { Gadwall: 2 } }, ''),
+      H('d4', d(y, '01-04'), pal, ['Lyno', 'Tanner'], { Group: { Gadwall: 6, Shoveler: 2 } }, 'Fog. Birds worked great.'),
       H('d5', d(y, '01-18'), gran, ['Cam'], { Cam: { 'Ring-necked Duck': 3, Scaup: 1 } }, 'Solo divers.'),
       // this season
-      H('d6', d(y, '11-08'), pal, ['Jaren', 'Tanner'], { Jaren: { Mallard: 2, Gadwall: 2 }, Tanner: { Gadwall: 3 } }, 'Opener.'),
-      H('d7', d(y, '11-15'), pal, ['Cam', 'Jaren', 'Tanner'], { Group: { Gadwall: 8, Wigeon: 3 }, Cam: { Pintail: 1 } }, 'First pintail!'),
-      H('d8', d(y, '11-22'), pal, ['Jaren', 'Tanner'], { Tanner: { Mallard: 4 }, Jaren: { 'Green-winged Teal': 4 } }, 'Three weeks running on Palestine.'),
+      H('d6', d(y, '11-08'), pal, ['Lyno', 'Tanner'], { Lyno: { Mallard: 2, Gadwall: 2 }, Tanner: { Gadwall: 3 } }, 'Opener.'),
+      H('d7', d(y, '11-15'), pal, ['Cam', 'Lyno', 'Tanner'], { Group: { Gadwall: 8, Wigeon: 3 }, Cam: { Pintail: 1 } }, 'First pintail!'),
+      H('d8', d(y, '11-22'), pal, ['Lyno', 'Tanner'], { Tanner: { Mallard: 4 }, Lyno: { 'Green-winged Teal': 4 } }, 'Three weeks running on Palestine.'),
       H('d9', d(y, '11-29'), pond, ['Cam', 'Tanner'], { Cam: { 'Wood Duck': 3 }, Tanner: { 'Wood Duck': 2, Mallard: 1 } }, ''),
-      H('d10', d(y, '12-06'), rich, ['Jaren', 'Tanner'], { Group: { Redhead: 2, Canvasback: 1, Scaup: 4 } }, 'New lake. Big water.'),
-      H('d11', d(y, '12-13'), fork, ['Cam', 'Jaren', 'Tanner'], { Jaren: { Mallard: 5 }, Cam: { Gadwall: 2 }, Tanner: { Gadwall: 2, Shoveler: 1 } },
-        'Jaren banded greenhead!', { bands: [{ id: 'b1', species: 'Mallard', by: 'Jaren', number: '2187-44519', photo: null }] }),
-      H('d12', d(y, '12-20'), pal, ['Jaren', 'Tanner'], { Group: { Gadwall: 5, 'Bufflehead': 1 } }, ''),
+      H('d10', d(y, '12-06'), rich, ['Lyno', 'Tanner'], { Group: { Redhead: 2, Canvasback: 1, Scaup: 4 } }, 'New lake. Big water.'),
+      H('d11', d(y, '12-13'), fork, ['Cam', 'Lyno', 'Tanner'], { Lyno: { Mallard: 5 }, Cam: { Gadwall: 2 }, Tanner: { Gadwall: 2, Shoveler: 1 } },
+        'Lyno banded greenhead!', { bands: [{ id: 'b1', species: 'Mallard', by: 'Lyno', number: '2187-44519', photo: null }] }),
+      H('d12', d(y, '12-20'), pal, ['Lyno', 'Tanner'], { Group: { Gadwall: 5, 'Bufflehead': 1 } }, ''),
     ].filter(h => h.date <= today());
     state.meta = {};
   };

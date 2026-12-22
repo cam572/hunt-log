@@ -1,7 +1,7 @@
 // Miles driven: rough round-trip road miles from each hunter's home city to the hunt's spot.
 // Estimate = straight-line distance x 1.2 (roads are never straight) x 2 (there and back).
 //   HL.milesFor(hunt)     -> { Cam: 456, ... }   only people who went and whose trip is > 0
-//   HL.milesTotals(hunts) -> { perPerson: { Cam, Jaren, Tanner }, group }
+//   HL.milesTotals(hunts) -> { perPerson: { Cam, Lyno, Tanner }, group }
 (function () {
   const ROAD_FACTOR = 1.2, EARTH_MI = 3958.8;
   const rad = d => d * Math.PI / 180;
