@@ -448,7 +448,7 @@
         ${i == null ? '' : `<span class="dx-no">#${String(i + 1).padStart(2, '0')}</span>`}
         <span class="dx-pic">${ghost(s)}</span><span class="dx-name">???</span></button>`;
     }
-    const mine = cardPhoto(s.name, galleryOf(s.name, photos));
+    const mine = null;   // cards always show the illustration; the crew's photos are on the species page
     return `<button type="button" class="dx-card dx-on${flip ? ' dx-flip' : ''}" data-dx-open="${E(s.name)}"${flip ? ` style="--dx-d:${flip - 1}"` : ''}>
       ${i == null ? '' : `<span class="dx-no">#${String(i + 1).padStart(2, '0')}</span>`}
       <span class="dx-n">×${r.total}</span>
@@ -496,7 +496,7 @@
   }
 
   function pageHtml(s, st, photos) {
-    const r = st[s.name], c = s.name, gal = galleryOf(c, photos), mine = cardPhoto(c, gal), pick = cardChoice(c);
+    const r = st[s.name], c = s.name, gal = galleryOf(c, photos), mine = null;
     const h = r.first, who = shootersOf(h, c), crew = (() => { try { return HL.crewOf(h) || []; } catch (e) { return []; } })();
     const firstN = canonCounts(h.species)[c] || 0;
     const y = season();
@@ -538,11 +538,11 @@
         return `<figure class="dx-shot${isCard ? ' dx-shot-card' : ''}${edits[p.id] ? ' dx-shot-edit' : ''}">
           <button type="button" class="dx-shot-img" data-dx-hunt-open="${E(p.h.id)}" aria-label="Open the ${E(fmt(p.h.date))} hunt"><img data-photo="${E(p.id)}" alt="${E(s.name)}"></button>
           <figcaption><b>${E(fmt(p.h.date))}</b><br>${E(p.h.location || 'Unknown spot')}${n ? ` · ${n} that hunt` : ''}</figcaption>
-          <div class="dx-shot-btns">${isCard ? '<span class="dx-ok">✓ Card photo</span>' : `<button type="button" data-dx-card="${E(p.id)}">Use as card photo</button>`}
+          <div class="dx-shot-btns">
             <button type="button" data-dx-retag="${E(p.id)}">Retag</button></div>
           ${edits[p.id] ? savedRow(p, { thumb: false, where: '' }) : ''}
         </figure>`; }).join('')}</div>
-        ${mine ? `<button type="button" class="dx-wide" data-dx-card="ref">Use the illustration on the card instead</button>` : ''}`
+`
         : `<div class="empty">No tagged photos of this bird yet. Tag them when you log a hunt, or under “need a species tag” on the Duckdex.</div>`}
     </div>`;
   }
