@@ -1,1 +1,113 @@
-/* duckdex */
+/* Duckdex tab, species pages and photo species tags (js/duckdex.js). Everything is prefixed dx-. */
+.dx img[data-photo]:not([src]), #form-phototags img[data-photo]:not([src]) { visibility: hidden; }
+.dx-dim { color: var(--muted); }
+.dx-ok { color: var(--accent); font-weight: 700; }
+.dx-hint { color: var(--muted); font-size: 12px; line-height: 1.3; }
+.dx-h2n { color: var(--muted); font-size: 13px; letter-spacing: .5px; margin-left: 6px; }
+.dx button.dx-go, #form-phototags button.dx-go { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.dx button.dx-wide { width: 100%; margin-top: 10px; font-size: 14px; }
+
+/* counter */
+.dx-top { background: var(--panel); border: 1px solid var(--line); border-bottom: 4px solid var(--accent); border-radius: 18px; padding: 16px 18px 14px; margin-top: 4px; }
+.dx-kicker { font: 500 13px/1 var(--head); letter-spacing: 2.4px; text-transform: uppercase; color: var(--muted); }
+.dx-count { font: 700 26px/1 var(--head); color: var(--text); margin-top: 8px; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.dx-count b { font-size: 52px; color: var(--accent); }
+.dx-count small { font-size: 16px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.4px; margin-left: 4px; }
+.dx-bar { height: 8px; background: var(--panel2); border-radius: 6px; overflow: hidden; margin-top: 12px; }
+.dx-bar span { display: block; height: 100%; background: var(--accent); border-radius: 6px; min-width: 4px; }
+.dx-sub { color: var(--muted); font-size: 13px; margin-top: 10px; }
+
+/* grid of cards */
+.dx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 560px) { .dx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 720px) { .dx-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.dx button.dx-card { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; text-align: left;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); -webkit-tap-highlight-color: transparent; }
+.dx-pic { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; background: #1b1712; overflow: hidden; }
+.dx-pic img, .dx-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.dx-pic img { pointer-events: none; }
+.dx-sil { position: absolute; inset: 12%; width: 76%; height: 76%; fill: var(--accent); opacity: .55; }
+.dx-name { display: block; font: 500 12px/1.15 var(--head); letter-spacing: .5px; text-transform: uppercase; padding: 7px 7px 8px; min-height: 43px;
+  overflow-wrap: break-word; }
+.dx-no { position: absolute; top: 5px; left: 6px; z-index: 2; font: 700 11px/1 var(--head); letter-spacing: .6px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.dx-n { position: absolute; top: 4px; right: 4px; z-index: 2; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 2px 6px;
+  font: 700 11px/1.2 var(--head); font-variant-numeric: tabular-nums; }
+.dx button.dx-card.dx-on { border-color: var(--accent); box-shadow: 0 2px 10px rgba(244, 122, 31, .16); }
+.dx button.dx-card.dx-on:active { transform: scale(.97); }
+/* locked: blacked out, silhouette only */
+.dx button.dx-card.dx-off { background: #050505; border-color: #1c1c1c; cursor: default; }
+.dx-off .dx-pic { background: #000; }
+.dx-off .dx-sil, .dx-lockface .dx-sil { fill: #242424; opacity: 1; }
+.dx-off .dx-name { color: #4d4d4d; letter-spacing: 4px; font-size: 14px; text-align: center; }
+.dx-off .dx-no { color: #3d3d3d; text-shadow: none; }
+.dx-shake { animation: dx-shake .32s; }
+@keyframes dx-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+/* a newly taken species flips from its silhouette to colour */
+.dx-lockface { position: absolute; inset: 0; z-index: 3; background: #050505; display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; }
+.dx-lockface span { font: 500 14px/1 var(--head); letter-spacing: 4px; color: #4d4d4d; padding-bottom: 14px; }
+.dx-lockface .dx-sil { inset: 8% 12% 34%; height: 58%; }
+.dx button.dx-card.dx-flip { animation: dx-flip 1.1s ease-in-out both, dx-glow 1.6s ease-out both; animation-delay: calc(.5s + var(--dx-d, 0) * .45s), calc(1.05s + var(--dx-d, 0) * .45s); }
+.dx-flip .dx-lockface { animation: dx-lockout 1.1s steps(1, end) both; animation-delay: calc(.5s + var(--dx-d, 0) * .45s); }
+@keyframes dx-flip { 0% { transform: perspective(600px) rotateY(0); } 50% { transform: perspective(600px) rotateY(90deg); } 100% { transform: perspective(600px) rotateY(0); } }
+@keyframes dx-lockout { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes dx-glow { 0% { box-shadow: 0 0 0 0 rgba(244, 122, 31, .9); } 100% { box-shadow: 0 0 0 16px rgba(244, 122, 31, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .dx button.dx-card.dx-flip { animation: none; }
+  .dx-flip .dx-lockface { animation: dx-fade 1.2s ease both; animation-delay: .4s; }
+  .dx-shake { animation: none; }
+}
+@keyframes dx-fade { 0% { opacity: 1; } 100% { opacity: 0; } }
+.dx-credits { color: var(--muted); font-size: 12px; margin-top: 18px; }
+.dx-credits a { color: var(--muted); }
+
+/* needs review */
+.dx-review { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 12px; }
+.dx-review-done { color: var(--muted); font-size: 13px; }
+.dx-review-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; }
+.dx-review-head button { padding: 7px 14px; font-size: 14px; white-space: nowrap; }
+.dx-review-old { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.dx-review-old button { padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+.dx-review .dx-tag { margin-top: 10px; }
+
+/* one photo's tag control (form, review list, gallery) */
+.dx-tag { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; align-items: start; background: var(--panel2); border-radius: 12px; padding: 8px; }
+.dx-tag.dx-tag-bare { grid-template-columns: minmax(0, 1fr); }
+.dx-tag > img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: #000; display: block; cursor: zoom-in; }
+.dx-tag-meta { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+.dx-tag-line { font-size: 14px; line-height: 1.3; }
+.dx-tag-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dx-tag-btns button { padding: 7px 12px; font-size: 13px; background: var(--panel); }
+.dx-tag .dx-chips { margin: 8px 0 0; }
+.dx-tag .dx-chips button { padding: 7px 11px; font-size: 13px; background: var(--panel); }
+.dx-tag .dx-chips button.on { background: var(--accent); }
+.dx-tag .dx-chips button.dx-more { border-style: dashed; color: var(--muted); }
+.dx-formtags { margin-top: 14px; display: grid; gap: 8px; }
+.dx-formtags-h { font: 500 13px/1.2 var(--head); text-transform: uppercase; letter-spacing: 1.4px; color: var(--accent); }
+.dx-formtags .dx-tag { background: var(--panel); border: 1px solid var(--line); }
+.dx-formtags .dx-tag-btns button, .dx-formtags .dx-chips button { background: var(--panel2); }
+
+/* species page */
+.dx-page .formhead button { padding: 6px 12px; font-size: 13px; }
+.dx-hero { position: relative; aspect-ratio: 3 / 2; background: #1b1712; border: 1px solid var(--line); border-bottom: 4px solid var(--accent); border-radius: 16px; overflow: hidden; margin-top: 12px; }
+.dx-hero img[data-photo] { cursor: zoom-in; }
+.dx-credit { color: var(--muted); font-size: 11px; margin-top: 5px; }
+.dx-title { font: 700 30px/1.05 var(--head); text-transform: uppercase; letter-spacing: .8px; margin-top: 12px; }
+.dx-sci { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.dx-tiles { margin-top: 14px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.dx-first { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-size: 15px; }
+.dx-first-date { font: 700 20px/1.1 var(--head); letter-spacing: .5px; color: var(--accent); text-transform: uppercase; margin-bottom: 2px; }
+.dx-first .dx-dim { font-size: 13px; margin-top: 2px; }
+.dx-first button { margin-top: 10px; padding: 7px 12px; font-size: 13px; }
+.dx-gal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 600px) { .dx-gal { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.dx-shot { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.dx-shot.dx-shot-card { border-color: var(--accent); }
+.dx-shot.dx-shot-edit { grid-column: 1 / -1; }
+.dx .dx-shot-edit button.dx-shot-img { aspect-ratio: 3 / 2; }
+.dx button.dx-shot-img { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: #000; aspect-ratio: 1; overflow: hidden; }
+.dx-shot-img img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.dx-shot figcaption { font-size: 12px; line-height: 1.35; color: var(--muted); padding: 7px 8px 0; }
+.dx-shot figcaption b { color: var(--text); font-weight: 600; }
+.dx-shot-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; margin-top: auto; font-size: 12px; }
+.dx-shot-btns button { padding: 6px 9px; font-size: 12px; }
+.dx-shot .dx-tag { margin: 0 8px 8px; }
