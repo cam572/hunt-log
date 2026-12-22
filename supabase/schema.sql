@@ -101,3 +101,11 @@ create policy "members delete photos" on storage.objects for delete to authentic
 
 -- Live updates: let open phones hear about changes.
 alter publication supabase_realtime add table public.hunts, public.spots;
+
+-- Season recap soundtrack: private MP3 storage, crew members only (run once in the SQL editor).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('music', 'music', false, 15728640, array['audio/mpeg']) on conflict (id) do nothing;
+create policy "members read music"   on storage.objects for select to authenticated using (bucket_id = 'music' and public.is_member());
+create policy "members add music"    on storage.objects for insert to authenticated with check (bucket_id = 'music' and public.is_member());
+create policy "members update music" on storage.objects for update to authenticated using (bucket_id = 'music' and public.is_member());
+create policy "members delete music" on storage.objects for delete to authenticated using (bucket_id = 'music' and public.is_member());

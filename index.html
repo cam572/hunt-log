@@ -393,7 +393,8 @@ const HL = window.HL = {
     state.pending.hunts['meta:' + key] = sideRow('meta:' + key, '2000-01-01', value);
     commit();
   },
-  touch(h) { markHunt(h); commit(); },
+  // Only the extras row is rewritten, so a background update (weather, photo tags) can't undo someone's edit of the hunt itself.
+  touch(h) { state.pending.hunts['x:' + h.id] = sideRow('x:' + h.id, h.date, h.x || {}); commit(); },
 };
 const KEY = DEMO ? 'huntlog.demo' : 'huntlog.v1';
 const TEXAS = [[25.8, -106.7], [36.6, -93.5]];
@@ -423,6 +424,8 @@ function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+// Every photo a hunt owns: its own photos plus band photos kept in the extras.
+const huntPhotoIds = h => [...(h.photos || []), ...((h.x && h.x.bands) || []).map(b => b.photo).filter(Boolean)];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 // A season runs July through June, e.g. Nov 2026 and Jan 2027 are both "2026–27".
@@ -568,7 +571,7 @@ async function join(key, creating) {
     if (creating) state.showInvite = true;
     if (!state.synced) {   // send up anything logged on this device before the shared log existed
       state.spots.forEach(s => markSpot(s));
-      state.hunts.forEach(h => { markHunt(h); state.pending.photoUp.push(...(h.photos || [])); });
+      state.hunts.forEach(h => { markHunt(h); state.pending.photoUp.push(...huntPhotoIds(h)); });
     }
     $('gate').classList.add('hidden'); keepLink(); renderInvite(); commit();
   } catch (err) { lock('Could not connect. Check your signal and open the invite link again.'); }
@@ -889,7 +892,7 @@ function editHunt(id) {
 function deleteHunt(id) {
   const h = state.hunts.find(x => x.id === id);
   if (!h || !confirm(`Delete the ${fmtDate(h.date)} hunt at ${h.location}?`)) return;
-  (h.photos || []).forEach(delPhoto); state.pending.photoDel.push(...(h.photos || []));
+  huntPhotoIds(h).forEach(delPhoto); state.pending.photoDel.push(...huntPhotoIds(h));
   state.hunts = state.hunts.filter(x => x.id !== id); markHunt(h, true); commit(); renderAll(); toast('Hunt deleted');
 }
 
@@ -1025,7 +1028,7 @@ function download(name, text, type) {
 const toDataUrl = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
 $('export-json').addEventListener('click', async () => {
   const photos = {};
-  for (const h of state.hunts) for (const id of h.photos || []) { const b = await getPhoto(id); if (b) photos[id] = await toDataUrl(b); }
+  for (const h of state.hunts) for (const id of huntPhotoIds(h)) { const b = await getPhoto(id); if (b) photos[id] = await toDataUrl(b); }
   download(`hunt-log-${today()}.json`, JSON.stringify({ hunts: state.hunts, spots: state.spots, extraSpecies: state.extraSpecies, meta: state.meta, photos }), 'application/json');
 });
 $('export-csv').addEventListener('click', () => {
@@ -1047,7 +1050,7 @@ $('import-file').addEventListener('change', async e => {
     const ids = new Set(state.hunts.map(h => h.id));
     const fresh = data.hunts.filter(h => h && h.id && h.date && h.location && h.species && !ids.has(h.id));
     fresh.forEach(h => h.x ||= {}); state.hunts.push(...fresh); fresh.forEach(h => markHunt(h));
-    for (const h of fresh) for (const id of h.photos || []) {
+    for (const h of fresh) for (const id of huntPhotoIds(h)) {
       const d = data.photos && data.photos[id];
       if (typeof d === 'string' && d.startsWith('data:image/')) { await putPhoto(id, await (await fetch(d)).blob()); state.pending.photoUp.push(id); }
     }

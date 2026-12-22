@@ -1,1 +1,43 @@
-/* conditions */
+/* conditions: season countdown (home), hunt weather (hunt page), best-hunt conditions (stats) */
+
+/* home: season countdown */
+.cd-season { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px 6px; margin-bottom: 14px; }
+.cd-season-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  font: 500 13px/1.2 var(--head); text-transform: uppercase; letter-spacing: 1.4px; color: var(--accent); margin-bottom: 4px; }
+.cd-season-head .yr { color: var(--muted); letter-spacing: .8px; }
+.cd-zone { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 8px 0; border-top: 1px solid var(--line); }
+.cd-zone .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.cd-zone.open .dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(244,122,31,.2); }
+.cd-zone.waiting .dot { background: transparent; border: 2px solid var(--accent); }
+.cd-zone .name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-zone .what { text-align: right; line-height: 1.25; }
+.cd-zone .what b { display: block; font: 700 16px/1.2 var(--head); letter-spacing: .4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cd-zone.open .what b, .cd-zone.waiting .what b { color: var(--accent); }
+.cd-zone.closed .what b, .cd-zone.unset .what b { color: var(--muted); font-weight: 500; }
+.cd-zone .what small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.cd-foot { font-size: 12px; color: var(--muted); padding: 6px 0 4px; border-top: 1px solid var(--line); }
+
+/* hunt page: weather */
+.cd-wx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cd-cell { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; min-width: 0; }
+.cd-cell .v { font: 700 26px/1.1 var(--head); color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cd-cell .v small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.cd-cell .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-top: 3px; }
+.cd-arrow { width: 18px; height: 18px; fill: currentColor; vertical-align: -2px; margin-right: 4px; }
+
+/* stats: conditions on the best hunts */
+.cd-top { display: flex; flex-direction: column; gap: 6px; }
+.cd-hunt { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.cd-hunt-main { min-width: 0; }
+.cd-hunt .loc { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-hunt .count { font: 700 24px/1 var(--head); color: var(--accent); font-variant-numeric: tabular-nums; }
+.cd-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.cd-line span { white-space: nowrap; }
+.cd-line span::before { content: "·"; margin: 0 6px; }
+.cd-line .cd-arrow { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; color: var(--accent); }
+.cd-cmp { margin-top: 12px; }
+.cd-cmp th:nth-child(2), .cd-cmp td:nth-child(2) { color: var(--accent); font-weight: 700; }
+.cd-note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+.cd-note b { color: var(--text); font-weight: 600; }
