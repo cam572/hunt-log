@@ -58,13 +58,13 @@
   function loadSeen() {
     try {
       const s = JSON.parse(localStorage.getItem(SEEN_KEY));
-      if (s && Array.isArray(s.species) && Array.isArray(s.bands)) return { species: new Set(s.species), bands: new Set(s.bands) };
+      if (s && Array.isArray(s.species) && Array.isArray(s.bands)) return { species: new Set(s.species), bands: new Set(s.bands), limits: new Set(s.limits || []) };
     } catch (e) {}
     return null;
   }
   function saveSeen() {
     if (!seen) return;
-    try { localStorage.setItem(SEEN_KEY, JSON.stringify({ v: 1, species: [...seen.species], bands: [...seen.bands] })); } catch (e) {}
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify({ v: 1, species: [...seen.species], bands: [...seen.bands], limits: [...seen.limits] })); } catch (e) {}
   }
   // The log has to be loaded before a first-run baseline means anything (a new phone starts empty).
   const dataReady = () => (DEMO ? state.member === 'demo' : !!state.synced);
@@ -73,13 +73,13 @@
     seen = loadSeen();
     if (seen) return true;
     if (!dataReady()) return false;
-    seen = { species: new Set(speciesUnlocked()), bands: new Set(allBands().map(b => b.key)) };   // first run: nothing to show
+    seen = { species: new Set(speciesUnlocked()), bands: new Set(allBands().map(b => b.key)), limits: new Set(allLimits().map(l => l.key)) };   // first run: nothing to show
     saveSeen();
     return true;
   }
   function markSeen(item) {
     if (!seen || item.preview) return;
-    (item.type === 'band' ? seen.bands : seen.species).add(item.id);
+    (item.type === 'band' ? seen.bands : item.type === 'limit' ? seen.limits : seen.species).add(item.id);
     saveSeen();
   }
 
@@ -87,13 +87,14 @@
   const queue = [];
   let showing = null, pumpTimer = null;
   function enqueue(type, id, data) {
-    const key = (type === 'band' ? 'b:' : 's:') + id;
+    const key = (type === 'band' ? 'b:' : type === 'limit' ? 'l:' : 's:') + id;
     if (queue.some(q => q.key === key) || (showing && showing.key === key)) return;
     queue.push({ key, type, id, data: data || null, preview: !!data });
   }
   function resolve(item) {
     if (item.data) return item.data;
     if (item.type === 'band') { const b = allBands().find(x => x.key === item.id); return b ? { band: b.band, hunt: b.hunt } : null; }
+    if (item.type === 'limit') return allLimits().find(l => l.key === item.id) || null;
     const ft = firstTaken(item.id);
     return ft ? { name: item.id, hunt: ft.hunt, by: ft.by, count: speciesUnlocked().length } : null;
   }
@@ -118,6 +119,9 @@
     } else for (const s of fresh) enqueue('species', s);
     replayAll = false;
     for (const b of allBands()) if (!seen.bands.has(b.key)) enqueue('band', b.key);
+    const lims = allLimits().filter(l => !seen.limits.has(l.key));
+    if (lims.length > 3) { lims.forEach(l => seen.limits.add(l.key)); saveSeen(); }   // long gap: the badges on the hunts are enough
+    else for (const l of lims) enqueue('limit', l.key);
     if (queue.length) kick();
   }
 
@@ -180,6 +184,56 @@
         <div class="trp-count"><b>${n}</b> species unlocked</div>
       </div>`;
   }
+  // ---------- limits ----------
+  // Texas daily bag per hunter, read from TPWD's duck page for that season:
+  // https://tpwd.texas.gov/regulations/outdoor-annual/regs/animals/duck  (2026-27 read on Dec 27, 2026)
+  // A season that is not listed here earns no limit cards: add its numbers from TPWD, never from memory.
+  const BAG = {
+    2026: { total: 6, caps: [
+      { id: 'mallard', label: 'Mallard', n: 5, names: ['Mallard'] },
+      { id: 'woodduck', label: 'Wood Duck', n: 3, names: ['Wood Duck'] },
+      { id: 'pintail', label: 'Pintail', n: 3, names: ['Northern Pintail', 'Pintail'] },
+      { id: 'redhead', label: 'Redhead', n: 2, names: ['Redhead'] },
+      { id: 'canvasback', label: 'Canvasback', n: 2, names: ['Canvasback'] },
+      // Scaup (1) and dusky ducks (1) also have their own limits; one bird each is not much of a trophy, so no card.
+    ] },
+  };
+  const notDuck = /goose|geese|speckle|crane|coot/i;
+  const MAN = ['', 'Solo', 'Two-man', 'Three-man', 'Four-man', 'Five-man', 'Six-man'];
+  function limitsOf(h) {
+    const bag = h && BAG[seasonOf(h.date)], guns = h && (Number(h.hunters) || HL.crewOf(h).length);
+    if (!bag || !guns) return [];
+    const canon = n => { try { return HL.duckdex.canon(n) || n; } catch (e) { return n; } };
+    const ducks = {};
+    for (const [sp, n] of Object.entries(h.species || {})) if (n > 0 && !notDuck.test(sp)) ducks[canon(sp)] = (ducks[canon(sp)] || 0) + Number(n);
+    const total = Object.values(ducks).reduce((a, b) => a + b, 0), who = MAN[guns] || guns + '-man', out = [];
+    const top = Object.entries(ducks).sort((a, b) => b[1] - a[1])[0];
+    if (total >= bag.total * guns) {
+      const solo = Object.keys(ducks).length === 1;
+      out.push({ key: h.id + ':full', hunt: h, who, guns, name: solo ? top[0] : 'Full limit', art: top[0], got: total, need: bag.total * guns, what: solo ? top[0] : 'ducks' });
+    }
+    for (const c of bag.caps) {
+      const got = [...new Set(c.names.map(canon))].reduce((a, n) => a + (ducks[n] || 0), 0);
+      if (got >= c.n * guns) out.push({ key: h.id + ':' + c.id, hunt: h, who, guns, name: c.label, art: c.names[0], got, need: c.n * guns, what: c.label });
+    }
+    return out;
+  }
+  const allLimits = () => sorted().flatMap(limitsOf);
+  function limitRevealHtml(d) {
+    const h = d.hunt || {}, art = artFor(d.art);
+    return `<div class="trp-card trp-limit">
+        <div class="trp-badge${art ? ' trp-art' : ''}">${art ? `<img src="${esc(art)}" alt="">` : '<span>🏆</span>'}</div>
+        <div class="trp-kicker">★ ${esc(d.who)} limit ★</div>
+        <div class="trp-name">${esc(d.name)}</div>
+        <div class="trp-rule"></div>
+        <div class="trp-facts">
+          <div><span>Strap</span><b>${d.got} of ${d.need} ${esc(d.what === d.name ? '' : d.what)}</b></div>
+          <div><span>When</span><b>${esc(h.date ? longDate(h.date) : '—')}</b></div>
+          <div><span>Where</span><b>${esc(h.location || 'Unknown spot')}</b></div>
+        </div>
+        <div class="trp-count"><b>${d.guns}</b> gun${d.guns > 1 ? 's' : ''} limited out</div>
+      </div>`;
+  }
   function footHtml(more) {
     return `<div class="trp-foot">
       <div class="trp-tap">Tap anywhere to continue${more ? ` · ${more} more` : ''}</div>
@@ -197,8 +251,8 @@
     const ov = document.createElement('div');
     ov.className = 'trp-ov ' + (item.type === 'band' ? 'trp-band' : 'trp-species');
     ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
-    ov.setAttribute('aria-label', item.type === 'band' ? 'Banded bird' : 'New species unlocked');
-    ov.innerHTML = (item.type === 'band' ? bandRevealHtml(d) : speciesRevealHtml(d)) + footHtml(queue.length);
+    ov.setAttribute('aria-label', item.type === 'band' ? 'Banded bird' : item.type === 'limit' ? 'Limit' : 'New species unlocked');
+    ov.innerHTML = (item.type === 'band' ? bandRevealHtml(d) : item.type === 'limit' ? limitRevealHtml(d) : speciesRevealHtml(d)) + footHtml(queue.length);
     const me = showing = { key: item.key, el: ov, at: Date.now(), closing: false };
     ov.addEventListener('click', e => {
       e.stopPropagation();
@@ -452,6 +506,11 @@
   HL.on('view', () => { if (queue.length) kick(); });
 
   // ---------- public API ----------
+  HL.limitsOf = limitsOf;
+  HL.on('detail', h => {
+    const box = HL.slot('detail-extra', 'detail-limits'), ls = limitsOf(h);
+    box.innerHTML = ls.length ? '<h2>Limits</h2>' + ls.map(l => `<div class="trp-limrow"><b>${esc(l.who)} limit</b><span>${l.got} of ${l.need} ${esc(l.what)}</span></div>`).join('') : '';
+  });
   HL.firstTaken = firstTaken;
   HL.speciesUnlocked = speciesUnlocked;
   HL.trophies = {
@@ -467,7 +526,7 @@
       }
       kick(0);
     },
-    replay() { seen = { species: new Set(), bands: new Set() }; saveSeen(); replayAll = true; },
+    replay() { seen = { species: new Set(), bands: new Set(), limits: new Set() }; saveSeen(); replayAll = true; },
     resetSeen() { try { localStorage.removeItem(SEEN_KEY); } catch (e) {} seen = null; },
     _t: { bandsOf, bandKey, shooterOf, lockedCount, speciesChoices, ensureSeen, scan, pump, queue, seenState: () => seen, showing: () => showing, dismiss },
   };

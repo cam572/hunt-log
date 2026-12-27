@@ -192,13 +192,13 @@
   .sexnote { color: var(--muted); font-size: 12px; }
   nav button { font-size: 14px; }
 </style>
-<link rel="stylesheet" href="css/homemap.css?v=1221222244">
-<link rel="stylesheet" href="css/leaderboard.css?v=1221222244">
-<link rel="stylesheet" href="css/conditions.css?v=1221222244">
-<link rel="stylesheet" href="css/trophies.css?v=1221222244">
-<link rel="stylesheet" href="css/duckdex.css?v=1221222244">
-<link rel="stylesheet" href="css/wrapped.css?v=1221222244">
-<link rel="stylesheet" href="css/memories.css?v=1221222244">
+<link rel="stylesheet" href="css/homemap.css?v=1227160018">
+<link rel="stylesheet" href="css/leaderboard.css?v=1227160018">
+<link rel="stylesheet" href="css/conditions.css?v=1227160018">
+<link rel="stylesheet" href="css/trophies.css?v=1227160018">
+<link rel="stylesheet" href="css/duckdex.css?v=1227160018">
+<link rel="stylesheet" href="css/wrapped.css?v=1227160018">
+<link rel="stylesheet" href="css/memories.css?v=1227160018">
 </head>
 <body>
 <header>
@@ -389,7 +389,7 @@
    ?demo=1 runs on local sample data and never touches the shared database: test there.
    ===================================================================================== */
 const DEMO = /[?&]demo=1/.test(location.search);
-const APP_VERSION = '1221222244';   // stamped by stamp.sh on every publish, together with version.json
+const APP_VERSION = '1227160018';   // stamped by stamp.sh on every publish, together with version.json
 const HUNTERS = [
   // Cam moved to Austin for 2026–27; through the 2025–26 season everyone drove from Tyler (js/miles.js reads `past`).
   { name: 'Cammy', home: 'Austin', lat: 30.2672, lng: -97.7431, past: [{ through: 2025, home: 'Tyler', lat: 32.3513, lng: -95.3011 }] },
@@ -1008,7 +1008,7 @@ function huntCard(h, actions) {
     .map(([s, n]) => `<span class="chip">${n} ${esc(s)}</span>`).join('');
   return `<div class="card" data-hunt="${h.id}">
     <div class="top"><div><div class="loc">${esc(h.location)}</div>
-      <div class="meta">${fmtDate(h.date)}${HL.crewOf(h).length ? ' · ' + HL.crewOf(h).map(esc).join(', ') : h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}</div></div>
+      <div class="meta">${fmtDate(h.date)}${HL.crewOf(h).length ? ' · ' + HL.crewOf(h).map(esc).join(', ') : h.hunters ? ` · ${h.hunters} hunter${h.hunters > 1 ? 's' : ''}` : ''}${h.by ? ` · logged by ${esc(h.by)}` : ''}${HL.limitsOf && HL.limitsOf(h).length ? '<span class="lim-chip">LIMIT</span>' : ''}</div></div>
       <div class="count">${sum(h.species)} 🦆</div></div>
     ${chips ? `<div class="chips">${chips}</div>` : ''}
     ${(h.photos || []).length ? `<div class="photos">${h.photos.map(id => `<img data-photo="${id}" alt="Hunt photo">`).join('')}</div>` : ''}
@@ -1179,15 +1179,15 @@ $('import-file').addEventListener('change', async e => {
 });
 
 </script>
-<script src="js/demo.js?v=1221222244"></script>
-<script src="js/homemap.js?v=1221222244"></script>
-<script src="js/miles.js?v=1221222244"></script>
-<script src="js/leaderboard.js?v=1221222244"></script>
-<script src="js/conditions.js?v=1221222244"></script>
-<script src="js/trophies.js?v=1221222244"></script>
-<script src="js/duckdex.js?v=1221222244"></script>
-<script src="js/wrapped.js?v=1221222244"></script>
-<script src="js/memories.js?v=1221222244"></script>
+<script src="js/demo.js?v=1227160018"></script>
+<script src="js/homemap.js?v=1227160018"></script>
+<script src="js/miles.js?v=1227160018"></script>
+<script src="js/leaderboard.js?v=1227160018"></script>
+<script src="js/conditions.js?v=1227160018"></script>
+<script src="js/trophies.js?v=1227160018"></script>
+<script src="js/duckdex.js?v=1227160018"></script>
+<script src="js/wrapped.js?v=1227160018"></script>
+<script src="js/memories.js?v=1227160018"></script>
 <script>
 if (HL.homeMap) HL.homeMap.init();
 renderAll(); renderInvite(); boot();
